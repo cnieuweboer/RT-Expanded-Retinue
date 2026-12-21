@@ -1,0 +1,17 @@
+# Expanded Retinue
+
+Expanded Retinue is a single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Bring up to 16 characters on expeditions, choose who joins combat, and keep your party and portrait order across transitions. The mod also expands formations, adjusts cutscene placement, and lets you set the maximum wait between climbers on stairs and ladders.
+
+[Download on Nexus Mods](https://www.nexusmods.com/warhammer40kroguetrader/mods/795) · [Installation, settings and troubleshooting](src/README.md) · [Changelog](src/README.txt)
+
+## Build and test
+
+Version 0.3.21 targets Rogue Trader 1.7.2.2442. Install a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
+
+```powershell
+$game = 'D:\Games\Warhammer 40,000 Rogue Trader'
+.\src\build.ps1 -Game $game
+.\src\verify.ps1 -Game $game
+```
+
+If Unity Mod Manager is in a custom location, pass `-UMM` with that directory to the build script. The build writes the installable mod to `package/ExpandedRetinue/`. The offline tests check the game hooks and mod logic without launching Rogue Trader.

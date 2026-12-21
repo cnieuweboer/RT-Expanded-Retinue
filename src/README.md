@@ -1,0 +1,104 @@
+# Expanded Retinue 0.3.21
+
+A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
+
+## Compatibility
+
+Version 0.3.21 targets Rogue Trader 1.7.2.2442. The game changed how units update their tile blockers, which affected combat reserves and their pets in 0.3.8. Players on the previous game build should keep 0.3.8. Existing settings and saves require no conversion.
+
+## Install
+
+With the game closed, drag the downloaded release ZIP into ModFinder RT. Use the instructions below for manual installation.
+
+Close Rogue Trader. Extract the ExpandedRetinue folder into the game's UnityModManager directory. Info.json and ExpandedRetinue.dll must sit directly inside ExpandedRetinue. The standard Windows path is
+
+    %USERPROFILE%\AppData\LocalLow\Owlcat Games\Warhammer 40000 Rogue Trader\UnityModManager\ExpandedRetinue
+
+Disable More Party Slots RT, separate formation expanders and any other mod that patches the party limit. Expanded Retinue includes its own formation implementation inspired by the documented features of [DarthParametric's Formation Fixer](https://github.com/DarthParametric/RT_Formation_Fixer). No separate download is needed. When upgrading, replace the DLL, Info.json and README.md with the game closed. Leave Settings.xml in place.
+
+## Recruitment and Act 3
+
+Recruitment now uses the configured limit when deciding whether to show the party picker and how many spaces to leave for required recruits. With a limit of 16, adding a seventh character should no longer trigger the six-character overflow path. Scripts can still request party changes. The game's separate guard for more than five mandatory recruits in one action is unchanged.
+
+The mod does not change capture, rescue timing, quest objectives or spawning. Keep a separate save before Act 3. If someone goes missing, keep the log before restarting. Search GameLogFull.txt for ExpandedRetinue and look for the following entries.
+
+- **Recruit** shows recruitment attempts, picker requests, roster additions and removals, including temporary removals. Check the party size before and after the picker.
+- **Act3** shows selected story state transitions, Reunion objective events and area-load summaries when tracked states are active. A completed state alone does not prove a companion rejoined. Check the roster lines too.
+
+Both use the main diagnostics switch. **Log Act 3 companion recovery states** is on by default and can be disabled separately to avoid spoilers. Logs remain local. The mod does not write diagnostic data into saves.
+
+## Party portrait order
+
+Drag portraits into your preferred order on the standard PC bar, then save the game normally. The order includes off-screen portraits and follows that save across areas and reloads. Saves from earlier versions start with the game's order. Loading an older save restores its own preferences. The portrait setting is independent of remembered party selection, combat participation and formations.
+
+Absent companions keep their places for when they return. New faces appear after remembered ones. A pet's position belongs to its owner's pet slot, so a replacement pet inherits that slot. The bar uses the game's order in special sequences without the Rogue Trader. The controller interface, party selector and augmentation screen retain their original behaviour.
+
+To test, drag a portrait, save, change areas, reload that save, scroll right and back left, then select the Rogue Trader in the world and click the highlighted portrait. Check both actions select the same character. Repeat with a pet and its owner visible. With diagnostics enabled, search GameLogFull.txt for "Portraits swap", "Portraits drop" and "Portraits page". Each entry lists character names in visible order. Look for saved=True on a page or attach entry after loading. A mismatch count of zero means the portrait views report the expected units. After scrolling, the bar recalculates positions and checks them again after 0.25 seconds unless another drag or refresh begins. "Portraits settled" lists horizontal positions in local UI coordinates. "Portraits click" and "Portraits highlight" identify the units receiving input and selection events. The log cannot verify the rendered images.
+
+## Ascending stairs and ladders
+
+Under Movement, the maximum wait between characters ascending stairs and ladders defaults to 1.00 second, including the entry animation. The game can still release the next climber sooner. Queueing, space and simulation ticks can delay the actual start.
+
+Choose 0.20 to 2.00 seconds in 0.05-second steps. Raise the maximum if climbers overlap. Move the slider fully right to select Off and restore native spacing. This replaces the old subtraction setting. Descents, level crossings, combat and scripted movement retain their normal spacing.
+
+## Bird movement
+
+Under Movement, **Normalize bird animation speed for ascending stairs** is on by default. Turn it off to restore the original uphill animations without changing downhill timing or the wait slider. With normalization enabled, the Psyber Raven and Cyber Eagle spend at most 0.75 seconds each on their long entry and exit animations. The mod speeds up those clips to fit. Flight speed and the game's queue rules stay unchanged. This works independently of party size and requires no diagnostic mod.
+
+## Large formations
+
+The party limit is adjustable from 6 to 16 selectable characters including the Rogue Trader. The formation supports up to 32 total units including pets. When a preset runs out of positions, the mod adds rows behind your existing layout. Custom positions remain editable and use the game's own save data. Restore to Default still replaces your edits. Auto keeps the game's role assignments and wraps long lines at six units. The editor fits larger groups in the available space and adjusts mouse and controller drag limits.
+
+Start with 13 total units, including pets. Try both Auto and a custom preset. Move the last portrait, close and reopen the editor, save, reload, and change areas. Check that the added unit has its own position in open terrain. Narrow passages and scripted scenes can still compress the group. The installed game's area-entry and walking buffers are sized from the group count. Live transitions with 21 to 32 units remain unverified. Keep a separate save before trying them.
+
+## Combat party
+
+In the cabin ambush where the Rogue Trader starts alone, **Always include quest-locked companions in combat** also applies to arriving reinforcements and their pets. The game still decides who arrives each round. If you disable this override, a round assigned to a reserve can pass without a visible arrival. The exception ends when you leave this encounter and never changes your saved combat roster.
+
+This single-player feature is experimental and off by default. While exploring with the Rogue Trader, open Expanded Retinue in Unity Mod Manager. Turn on **Choose combat participants for this save**. Uncheck the companions who should sit out. Save the game to keep the selection. You can change it outside combat.
+
+The Rogue Trader always fights. Pets follow their owner automatically. **Rogue Trader only** reserves the current companions. **Select all** clears all reserve preferences. Newly recruited characters participate until you uncheck them. The mod stores the excluded IDs and leader in the save's ExpandedRetinue.Combat.v1 setting. The separate Forget roster button affects only exploration preselection.
+
+**Always include quest-locked companions in combat** is on by default for each save. A companion marked **required in combat** and their pet can fight even if the companion is unchecked. The checkbox remains your usual preference. Turn the override off to apply your choices even during quest locks. This affects combat only. It cannot remove a required companion from the exploration party.
+
+The mod checks live party locks and permanent companion locks. It also records the required list from each confirmed normal party selection, including ground missions and recruitment prompts. The next confirmed selection replaces that list. Returning to a ship or capital area clears it. A picker-only requirement may therefore last beyond a quest objective, and one from before installation is unknown until another selection. A scripted scene that never marks a companion as required cannot be detected this way.
+
+During ground combat the standard PC portrait bar automatically omits companions and pets held in reserve. The remaining portraits keep their relative order. Scroll buttons use the visible count, and keyboard cycling skips reserves. Reordering the filtered bar does not replace your saved exploration order. The full bar returns when reserves are released. No extra setting is needed.
+
+Reserves stay on the exploration roster. During ground battles the mod blocks combat entry, temporarily hides reserves, marks them untargetable and updates their tile blockers. It releases those changes on combat exit and area unload. The setting is bypassed in space, in capital party mode, and when the original Rogue Trader is absent or replaced. Story guests outside the normal roster are left alone.
+
+During combat, held reserves and their pets return an empty footprint to the grid used by the mouse and targeting. If movement scripts register a new blocker for a reserve, the mod removes that blocker. If another unit occupies the return tile at combat end, the reserve uses the game grid placement routine. For testing, try moving onto a reserve square after loading a mid-combat save. Check the log for "Reserve grid" and verify that both characters have separate tiles after combat.
+
+Returning companions who entered reserve with a persistent weapon pose can now sheathe their weapons at combat end. The mod skips pets, ongoing fights, active cutscene control and overlapping pose requests. This runs when reserves return, so loading a post-battle save alone does not reset a stuck pose. Search GameLogFull.txt for "Reserve stance" to inspect the result.
+
+For the first test, keep a separate pre-combat save. Reserve one companion with a pet, keep another pet owner active if available, then enter an ordinary battle. Check deployment, initiative and occupied tiles. Verify the reserve pair disappears from the top bar and the active pair stays visible. Check portrait hotkeys and scrolling, especially when 12 or fewer portraits remain. Save and reload during combat, finish the fight and check that all reserves and pets return in the original portrait order. With diagnostics on, compare the combat=True and combat=False portrait page entries. Repeat with the owners swapped. Check GameLogFull.txt for ExpandedRetinue messages. Scripted battles, passive party bonuses, area effects and mid-combat loading need live testing. If a quest needs a specific combatant, include them before triggering the scene.
+
+## Playtest
+
+1. Launch the game and check that Expanded Retinue appears in Unity Mod Manager. Settings are available through the mod's options. The default cap is 12 characters including the Rogue Trader. Set the slider to 16 for a full retinue.
+2. Select eight characters at an ordinary party picker. Leave other available companions in reserve. Confirm and enter the area. Check portraits, movement and deployment.
+3. At the next party picker, check that the same eight are selected. Change one companion and cancel. Check again, then confirm a change, save and reload. The next ordinary picker should use the new group.
+4. Watch a cutscene with the larger group. Test both normal playback and skipping. Check that control returns and everyone can move afterward.
+
+The game assigns required characters first. The mod restores eligible optional companions up to the cap, with at most one Navigator. It does not force absent characters into the game or change the separate detachment picker. A confirmed ordinary selection replaces the remembered list. The game controls picker order. If a preference becomes stale, open Troubleshooting and click **Forget roster in current game**. This clears the remembered selection without changing your active party.
+
+By default, the mod writes a newline-separated list of unit IDs under ExpandedRetinue.Roster.v1 in the game's existing per-save settings when a party is confirmed. No new game types are serialized. Turning off per-save memory keeps selections in memory and removes the stored preference on the next confirmation. Existing save files are untouched until the game saves.
+
+## Cutscenes and diagnostics
+
+The experimental fix handles the shared marker assignment routine for scripted movement and teleports. It leaves named assignments and the first six placements alone. Later ordinary party members reusing an occupied marker get a nearby unoccupied navigation tile when one is available. Height checks use the walkable ground beneath the marker. Nearby tiles must be within 0.85 meters of that elevation. If none qualifies they keep their original target. The setting can be switched off independently before replaying a scene. Formation moves, separate one-actor scripts, pets and bespoke staging may still overlap. A valid tile does not guarantee a good camera angle or an unobstructed path.
+
+When the game marks the party as boarding a platform in the same or following step, overlapping extras use gaps inside the first six positions. The ForgeWorld PartyLiftUp and PartyLiftDown scenes also use this rule by name. When space runs out the mod keeps the scripted target. Test both directions with normal playback and skipping. Check that everyone boards, rides and exits. Search for "Platform PartyLiftUp" in the log to see requested targets. Actual movement can differ.
+
+Under Cutscenes, enable **Separate overlapping extras in cutscenes** to show the row size and spacing controls. Spacing is in meters, adjustable from 1.2 to 2.5 in 0.1 increments.
+
+Both logging options are under Troubleshooting. Diagnostics start enabled. Search for ExpandedRetinue in the game's GameLogFull.txt, one directory above UnityModManager. The startup messages should report party patches, movement and teleport patches, and formation support for 32 units. If formation support failed, stay within 12 total units. For a missed scene, keep the lines around the event before relaunching, the area, quest, party size, whether you skipped, and a screenshot if possible. No matching placement lines is useful information too.
+
+## Remove
+
+Finish combat, disable combat selection, return to six or fewer characters, forget the roster, and save in a new slot. Exit and remove only the ExpandedRetinue folder. To revert without saving changes, load your pre-mod save with the mod removed.
+
+## Source build
+
+With a .NET SDK installed, run the included build.ps1 from the source archive, passing -Game followed by the path to the folder containing WH40KRT.exe. Use -UMM for an alternate UnityModManager folder. The DLL is compiled against the local game and manager. The script writes the mod folder under package. Verify.cs is an offline test harness for the assembly hooks, roster rules and geometry. No game binaries are distributed.
+

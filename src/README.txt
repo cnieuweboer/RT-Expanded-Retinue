@@ -1,0 +1,160 @@
+EXPANDED RETINUE  0.3.21
+Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
+
+Bring up to 16 characters on expeditions and choose who fights. The Rogue
+Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.3.21
+
+Cutscene placement now measures height from the ground beneath each
+marker. This helps scenes with raised markers such as the central
+dialogue in the Survivor Camp. Elevator placement is unchanged.
+
+NEW IN 0.3.20
+
+The Movement slider now sets a maximum wait between characters ascending
+stairs and ladders. It defaults to 1.00 second. Shorter waits stay short.
+Choose 0.20 to 2.00 seconds or move fully right for Off. Other movement
+checks can still delay a start. Descending is unchanged.
+
+NEW IN 0.3.17
+
+In the cabin ambush where the Rogue Trader starts alone, the quest-lock
+override now includes scripted reinforcements and their pets as they
+arrive. Your usual combat choices resume when you leave the encounter.
+
+NEW IN 0.3.15
+
+The Movement slider now explicitly mentions stairs. Timing is unchanged.
+
+NEW IN 0.3.14
+
+Movement now includes an option to normalize bird animations on ascent.
+It defaults to on. Descending stays unchanged. Cutscenes shows spacing
+in meters. Both logging options are under Troubleshooting.
+
+NEW IN 0.3.13
+
+Introduced uphill spacing controls, superseded in 0.3.19.
+
+NEW IN 0.3.12
+
+The Psyber Raven and Cyber Eagle play their long entry and exit animations
+in at most 0.75 seconds each when climbing or descending. Vertical flight
+speed stays the same. No separate diagnostics mod is required.
+
+NEW IN 0.3.11
+
+Hidden combat reserves no longer occupy squares in the cursor grid.
+The mod checks for renewed movement blockers and asks the game to
+find a free tile if a reserve returns to an occupied square.
+
+NEW IN 0.3.10
+
+Returning reserves can now put away weapons drawn in a pre-battle
+cutscene, such as the first rebel attack on Janus. The mod leaves
+active combatants and companions under cutscene control alone.
+
+NEW IN 0.3.9
+
+Updated for Rogue Trader 1.7.2.2442. This build uses the updated movement
+blocker method when hiding and restoring combat reserves. Keep 0.3.8
+if you are still on the previous game build.
+
+NEW IN 0.3.8
+
+The PC portrait bar hides reserves and their pets in ground combat.
+Quest-required participants stay visible. Your full exploration order
+returns after combat. This follows the existing combat party setting.
+
+NEW IN 0.3.7
+
+Drag portraits into your preferred order, then save normally. The PC bar
+restores the full order across areas and when loading that save. Older
+saves have no custom order until you rearrange the portraits and save.
+Party selection, formations and combat settings remain independent.
+
+NEW IN 0.3.6
+
+The PC portrait bar recalculates positions after scrolling, then checks
+them once drag animations have finished. Search GameLogFull.txt for
+"Portraits settled" to compare character positions.
+
+NEW IN 0.3.5
+
+Fixes portraits snapping back after dragging. The PC bar keeps your
+order while scrolling with over 12 entries including pets. Search the
+diagnostic log for "Portraits" to check slot assignments.
+
+NEW IN 0.3.3
+
+On recognized lifts, the cutscene fix now fits overlapping companions
+between the first six positions. If space runs out, they may overlap.
+Search GameLogFull.txt for "Platform PartyLiftUp" on ForgeWorld.
+
+NEW IN 0.3.2
+
+Recruitment now uses the chosen party limit for overflow and mandatory
+recruit slots. Act 3 rescue and quest scripts are unchanged. Keep a save
+before Act 3. For issues, search GameLogFull.txt for ExpandedRetinue and
+look for Recruit and Act3 entries. Act 3 logging may contain spoilers and
+can be turned off separately in the mod settings.
+
+INSTALL WITH MODFINDER RT
+
+1. Close Rogue Trader and keep a separate save from before installation.
+2. Disable More Party Slots RT and separate formation or party-limit mods.
+3. Drag the downloaded ZIP directly into ModFinder RT. Do not unpack it first.
+4. Confirm Expanded Retinue is enabled. Launch the game and open the mod's
+   settings in Unity Mod Manager.
+
+MANUAL INSTALL
+
+Extract the ExpandedRetinue folder into
+%USERPROFILE%\AppData\LocalLow\Owlcat Games\Warhammer 40000 Rogue Trader\UnityModManager
+
+Info.json and ExpandedRetinue.dll should sit directly inside ExpandedRetinue.
+If updating manually, keep your Settings.xml.
+
+GETTING STARTED
+
+The default party limit is 12. Set the slider anywhere from 6 to 16.
+Confirm your group at the usual party selection screen. The mod remembers
+eligible companions for the next selection, with required characters first.
+
+To field a smaller combat team, open Combat party during ground exploration.
+Enable Choose combat participants for this save, then uncheck companions
+who should sit out. Save the game to keep your choices. The Rogue Trader
+always fights. Reserves and their pets return automatically after combat.
+
+Quest-locked companions participate by default, even when unchecked. You
+can disable this override. Requirements shown only in the party picker can
+persist until the next confirmed selection or return to the ship. For a
+scripted fight, include any companion the quest needs.
+
+FORMATIONS AND CUTSCENES
+
+Custom formations gain extra rows as needed. Auto wraps long rows. The
+formation limit is 32 units including pets. Groups above 20 total units
+have limited testing. Keep a separate save before trying large groups.
+
+Cutscene spacing and combat reserves are experimental. Some scenes may
+still overlap. Scripted battles, passive effects and mid-combat reloads
+may behave unexpectedly. You can disable these features independently.
+
+TROUBLESHOOTING AND REMOVAL
+
+If the wrong group is preselected, use Forget roster in current game under
+Troubleshooting. This leaves your active party and combat choices intact.
+For diagnostics, search GameLogFull.txt for ExpandedRetinue in the game's
+LocalLow folder. Include the area, quest, party size and relevant log lines
+when reporting an issue.
+
+Before removing the mod, finish combat, disable combat selection, reduce
+the active party to six or fewer and save in a new slot. Close the game.
+Uninstall through ModFinder RT or remove the ExpandedRetinue folder.
+Keep your pre-mod save as a fallback.
+
+Formation support was inspired by DarthParametric's Formation Fixer.
+https://github.com/DarthParametric/RT_Formation_Fixer
+

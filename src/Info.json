@@ -1,0 +1,10 @@
+{
+ "Id":"ExpandedRetinue",
+ "DisplayName":"Expanded Retinue",
+ "Author":"Codex",
+ "Version":"0.3.21",
+ "Requirements":[],
+ "ManagerVersion":"0.25.0",
+ "AssemblyName":"ExpandedRetinue.dll",
+ "EntryMethod":"ExpandedRetinue.Main.Load"
+}

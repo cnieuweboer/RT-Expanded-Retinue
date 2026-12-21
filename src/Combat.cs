@@ -1,0 +1,403 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Code.UI.MVVM.VM.GroupChanger;
+using Kingmaker.Controllers;
+using Kingmaker.Controllers.Combat;
+using Kingmaker.Controllers.TurnBased;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Pathfinding;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Parts;
+using Kingmaker.Utility.CountingGuard;
+using Kingmaker.View.Equipment;
+using UnityEngine;
+
+namespace ExpandedRetinue
+{
+    internal static class Combat
+    {
+        const string Key="ExpandedRetinue.Combat.v1";
+        const string RequiredKey="ExpandedRetinue.Required.v1";
+        const string OverrideKey="ExpandedRetinue.IgnoreLocks.v1";
+        static bool ready, busy, warned, unloading;
+        static string previous, leader;
+        static readonly HashSet<string> reserves=new HashSet<string>(StringComparer.Ordinal);
+        static readonly Dictionary<BaseUnitEntity,Hold> held=new Dictionary<BaseUnitEntity,Hold>();
+        // The bar follows actual holds, including quest overrides and pets.
+        internal static bool HasReserves => !unloading && held.Count!=0;
+        internal static bool IsHeld(BaseUnitEntity unit) => unit!=null && held.ContainsKey(unit);
+        static readonly List<BaseUnitEntity> release=new List<BaseUnitEntity>();
+
+        internal static void Install()
+        {
+            var h=new Harmony("expandedretinue.combat");
+            try
+            {
+                void Add(Type t,string method,string hook,bool after=false)
+                {
+                    var target=AccessTools.DeclaredMethod(t,method) ?? throw new MissingMethodException(t.Name,method);
+                    var patch=new HarmonyMethod(typeof(Combat),hook);
+                    if(after) h.Patch(target,postfix:patch); else h.Patch(target,prefix:patch);
+                }
+                Add(typeof(UnitCombatJoinController),"CanJoinCombat",nameof(Eligible),true);
+                Add(typeof(UnitCombatJoinController),"ShouldStartCombat",nameof(Detect),true);
+                Add(typeof(PartUnitCombatState),"JoinCombat",nameof(Join));
+                Add(typeof(TurnController),"EnterTb",nameof(Enter));
+                Add(typeof(TurnController),"ExitTb",nameof(Exit),true);
+                Add(typeof(TurnController),"OnAreaBeginUnloading",nameof(Unload));
+                Add(typeof(TurnController),"OnAreaDidLoad",nameof(Loaded),true);
+                Add(typeof(TurnController),"Tick",nameof(Tick));
+                Add(typeof(CustomGridNodeController),"GetUnitNodes",nameof(ReserveNodes));
+                var accepted=AccessTools.GetDeclaredMethods(typeof(GroupChangerVM)).Single(m=>m.Name.EndsWith(".HandleAcceptChangeGroup"));
+                h.Patch(accepted,prefix:new HarmonyMethod(typeof(Combat),nameof(CaptureRequired)));
+                ready=true;
+                Main.Mod.Logger.Log("Combat party support loaded. Opt in separately in each save.");
+            }
+            catch(Exception e)
+            {
+                h.UnpatchAll(h.Id);
+                Main.Mod.Logger.Error("Combat party unavailable. "+e);
+            }
+        }
+
+        static void Warn(Exception e)
+        {
+            if(warned) return;
+            warned=true;
+            Main.Mod.Logger.Error("Combat party adjustment failed. "+e);
+        }
+        // Only explicit exclusions are stored. Unknown companions and guests default to normal play.
+        internal static bool Read(string data,HashSet<string> ids,out string rt)
+        {
+            ids.Clear();
+            rt=null;
+            if(string.IsNullOrEmpty(data)) return false;
+            var parts=data.Split(new[]{'\n'});
+            if(parts.Length<2 || string.IsNullOrEmpty(parts[1])) return false;
+            rt=parts[1];
+            foreach(string id in parts.Skip(2))
+                if(!string.IsNullOrEmpty(id)) ids.Add(id);
+            return parts[0]=="on";
+        }
+        internal static string Encode(bool enabled,HashSet<string> ids,string rt) =>
+            (enabled?"on\n":"off\n")+rt+"\n"+string.Join("\n",ids.OrderBy(x=>x,StringComparer.Ordinal));
+        static bool Enabled(Player p)
+        {
+            if(p==null || p.Settings?.List==null || !p.Settings.List.TryGetValue(Key,out var obj) || !(obj is string s))
+            {
+                if(previous!=null || reserves.Count!=0) { previous=leader=null; reserves.Clear(); }
+                return false;
+            }
+            if(previous!=s) { previous=s; return Read(s,reserves,out leader); }
+            return leader!=null && s.StartsWith("on\n",StringComparison.Ordinal);
+        }
+        static bool Normal(Player p)
+        {
+            if(p==null || Game.Instance.LoadedAreaState==null || Game.Instance.IsSpaceCombat || p.CapitalPartyMode) return false;
+            var rt=p.MainCharacterOriginalEntity;
+            return rt!=null && (leader==null || leader==rt.UniqueId) && rt==p.MainCharacterEntity && rt.IsInGame && p.Party.Contains(rt);
+        }
+        static bool Member(Player p,BaseUnitEntity u) => u!=null && !u.IsPet && u!=p.MainCharacterEntity &&
+            u.GetCompanionState()==CompanionState.InParty && p.Party.Contains(u);
+        // The picker has a separate required list which is discarded when it closes.
+        // Never cache dynamic PartPartyLock flags here. Those must follow quest unlocks immediately.
+        static void CaptureRequired(GroupChangerVM __instance,List<BlueprintUnit> ___RequiredUnits)
+        {
+            if(!(__instance is GroupChangerCommonVM)) return;
+            try
+            {
+                var settings=Game.Instance.Player.Settings.List;
+                var ids=__instance.PartyCharacterRef.Where(r=>r.Entity is BaseUnitEntity u &&
+                    !u.IsPet && ___RequiredUnits.Contains(u.Blueprint)).Select(r=>r.Id).Distinct().ToArray();
+                if(ids.Length==0) settings.Remove(RequiredKey);
+                else settings[RequiredKey]="\n"+string.Join("\n",ids)+"\n";
+                Main.Trace("Party picker required "+ids.Length+" characters.");
+            }
+            catch(Exception e) { Warn(e); }
+        }
+        static bool Override(Player p) => !p.Settings.List.ContainsKey(OverrideKey);
+        // RE_Unique_SoloStart repeatedly rebuilds the party in Run2Help.
+        // Check the live area on each query, including after a mid-fight load.
+        // Never add these temporary reinforcements to the saved picker list.
+        internal static bool ScriptedReinforcements(string areaId) =>
+            string.Equals(areaId,"a202470659314ddaa19acbab848e675a",StringComparison.OrdinalIgnoreCase);
+        static bool Required(Player p,BaseUnitEntity owner)
+        {
+            if(ScriptedReinforcements(Game.Instance?.CurrentlyLoadedArea?.AssetGuid)) return true;
+            if(PartPartyLock.IsLocked(owner) || owner.Blueprint.GetComponent<LockedCompanionComponent>()!=null) return true;
+            return p.Settings.List.TryGetValue(RequiredKey,out var value) && InRequiredList(value as string,owner.UniqueId);
+        }
+        internal static bool InRequiredList(string roster,string id) =>
+            !string.IsNullOrEmpty(id) && roster!=null && roster.Contains("\n"+id+"\n");
+        internal static bool Excluded(HashSet<string> ids,string unit,string master,bool pet,bool normal,bool member,
+            bool respectLocks,bool required)
+            => normal && member && ids.Contains(pet?master:unit) && !(respectLocks && required);
+        static bool Reserved(Player p,BaseUnitEntity unit)
+        {
+            if(unit==null || reserves.Count==0) return false;
+            var owner=unit.IsPet?unit.Master:unit;
+            if(owner==null || !reserves.Contains(owner.UniqueId)) return false;
+            if(!Normal(p) || !Member(p,owner)) return false;
+            bool respect=Override(p);
+            return Excluded(reserves,unit.UniqueId,owner.UniqueId,unit.IsPet,true,true,respect,respect && Required(p,owner));
+        }
+        static bool Block(BaseUnitEntity unit)
+        {
+            if(!ready || unloading || unit==null) return false;
+            try
+            {
+                var p=Game.Instance?.Player;
+                return Enabled(p) && Reserved(p,unit);
+            }
+            catch(Exception e) { Warn(e); return false; }
+        }
+        static void Eligible(BaseUnitEntity __0,ref bool __result)
+        {
+            if(__result && Block(__0)) __result=false;
+        }
+        static void Detect(BaseUnitEntity __0,BaseUnitEntity __1,ref bool __result)
+        {
+            if(__result && (Block(__0)||Block(__1))) __result=false;
+        }
+        static bool Join(PartUnitCombatState __instance) => !Block(__instance.Owner);
+
+        // The cursor's grid cache uses physical footprints for noncombatants,
+        // independently of the movement agent's pathfinding blocker.
+        static bool ReserveNodes(BaseUnitEntity __0,ref NodeList __result)
+        {
+            if(!HasReserves || __0==null || !held.TryGetValue(__0,out var state) || __0.IsInCombat) return true;
+            __result=NodeList.Empty;
+            if(!state.GridSkipped && Main.S.DebugLog)
+            {
+                state.GridSkipped=true;
+                Main.Trace($"Reserve grid: excluded {__0.CharacterName} at {__0.Position}, blocking={__0.MovementAgent?.Blocker?.IsBlocking}.");
+            }
+            return false;
+        }
+
+        // A reserve misses LeaveCombat. Only clear a single persistent weapon pose
+        // carried into the battle, never decrement the real combat counter.
+        internal static bool ShouldSheathe(bool enteredDrawn,bool stillDrawn,bool fighting,bool scripted,int requests)
+            => enteredDrawn && stillDrawn && !fighting && !scripted && requests==1;
+
+        // Own exactly one reference to each transient feature. Never release a story script's hold.
+        sealed class Hold
+        {
+            readonly BaseUnitEntity unit;
+            readonly FeatureCountableFlag[] flags;
+            readonly bool enteredDrawn;
+            int acquired;
+            public bool GridSkipped;
+            bool reportedBlocker;
+            public Hold(BaseUnitEntity u)
+            {
+                unit=u;
+                enteredDrawn=!u.IsPet && u.Body?.InCombatVisual==true;
+                var f=u.Features;
+                flags=new[]{f.IsIgnoredByCombat,f.IsUntargetable,f.Hidden};
+            }
+            public bool Current => ReferenceEquals(unit.Features.Hidden,flags[2]);
+            public void Apply()
+            {
+                while(acquired<flags.Length) { flags[acquired].Retain(null); acquired++; }
+                unit.MovementAgent?.UpdateBlocker(ignoreHiddenFeature:false, forceUpdate:false);
+            }
+            public void CheckBlocker()
+            {
+                // Scripted movement can register a blocker after the initial hide.
+                if(unit.IsInCombat || !unit.IsInGame) return;
+                var blocker=unit.MovementAgent?.Blocker;
+                if(blocker==null || !blocker.IsBlocking || !ReferenceEquals(blocker.OwnerUnit,unit)) return;
+                blocker.Unblock();
+                if(reportedBlocker) return;
+                reportedBlocker=true;
+                Main.Trace($"Reserve grid: renewed blocker for {unit.CharacterName}, blocking after removal={blocker.IsBlocking}.");
+            }
+            public void CheckReturnTile()
+            {
+                if(unit.IsDisposed || !unit.IsInGame || unit.IsInCombat || !Current ||
+                   unit.CutsceneControlledUnit?.GetCurrentlyActive()!=null || unit.Features.Hidden.Value) return;
+                var blocker=unit.MovementAgent?.Blocker;
+                var manager=WarhammerBlockManager.Instance;
+                if(blocker==null || !blocker.IsBlocking || manager==null) return;
+                foreach(var node in blocker.BlockedNodes)
+                {
+                    if(!manager.NodeContainsAnyExcept(node,blocker)) continue;
+                    var old=unit.Position;
+                    UnitHelper.SnapToGrid(unit);
+                    Main.Trace($"Reserve grid: occupied return tile for {unit.CharacterName}, {old} -> {unit.Position}.");
+                    break;
+                }
+            }
+            public void Undo()
+            {
+                while(acquired>0)
+                {
+                    try { flags[--acquired].Release(null); }
+                    catch(Exception e) { Warn(e); }
+                }
+                try { if(unit.IsInGame) unit.MovementAgent?.UpdateBlocker(ignoreHiddenFeature:false, forceUpdate:false); }
+                catch(Exception e) { Warn(e); }
+            }
+            public void RestoreStance()
+            {
+                if(!enteredDrawn || unit.IsDisposed || !unit.IsInGame || !Current || unit.View==null) return;
+                var hands=unit.View.HandsEquipment;
+                if(hands==null) return;
+                var visual=AccessTools.Field(typeof(UnitViewHandsEquipment),"m_ShouldBeInCombatVisual")
+                    ?.GetValue(hands) as CountingGuard;
+                bool scripted=unit.CutsceneControlledUnit?.GetCurrentlyActive()!=null;
+                bool drawn=unit.Body?.InCombatVisual==true;
+                if(!ShouldSheathe(enteredDrawn,drawn,unit.IsInCombat,scripted,visual?.GuardCount??0))
+                {
+                    Main.Trace($"Reserve stance {unit.CharacterName} unchanged: drawn={drawn}, combat={unit.IsInCombat}, scripted={scripted}, requests={visual?.GuardCount}.");
+                    return;
+                }
+                hands.SetCombatVisualState(inCombat:false,persistent:true);
+                Main.Trace($"Reserve stance {unit.CharacterName}: visual requests remaining={visual.GuardCount}.");
+            }
+        }
+        static void Sync(bool active)
+        {
+            if(busy) return;
+            busy=true;
+            bool changed=false;
+            bool ending=!active && !unloading;
+            try
+            {
+                var p=Game.Instance?.Player;
+                active=active && !unloading && Enabled(p) && reserves.Count>0 && Normal(p);
+                release.Clear();
+                foreach(var pair in held)
+                    if(!active || !p.PartyAndPets.Contains(pair.Key) || !Reserved(p,pair.Key) || !pair.Value.Current)
+                        release.Add(pair.Key);
+                    else
+                    {
+                        try { pair.Value.CheckBlocker(); }
+                        catch(Exception e) { Warn(e); }
+                    }
+                foreach(var u in release)
+                {
+                    var state=held[u];
+                    held.Remove(u);
+                    state.Undo();
+                    changed=true;
+                    if(ending)
+                    {
+                        try { state.CheckReturnTile(); }
+                        catch(Exception e) { Main.Trace("Reserve return tile check skipped: "+e.Message); }
+                        try { state.RestoreStance(); }
+                        catch(Exception e) { Main.Trace("Reserve stance skipped: "+e.Message); }
+                    }
+                }
+                if(release.Count>0) Main.Trace("Restored "+release.Count+" reserve units.");
+                release.Clear();
+                if(!active) return;
+                int before=held.Count;
+                foreach(var u in p.PartyAndPets)
+                {
+                    if(u==null || !u.IsInGame || u.IsInCombat || held.ContainsKey(u) || !Reserved(p,u)) continue;
+                    var state=new Hold(u);
+                    try { state.Apply(); held.Add(u,state); changed=true; }
+                    catch(Exception e) { state.Undo(); Warn(e); }
+                }
+                if(held.Count!=before) Main.Trace("Combat reserves including pets: "+held.Count);
+            }
+            catch(Exception e) { Warn(e); }
+            finally
+            {
+                busy=false;
+                if(changed && !unloading) Portraits.ReservesChanged();
+            }
+        }
+        static void Enter() => Sync(true);
+        static void Exit() => Sync(false);
+        static void Unload() { unloading=true; Portraits.CancelRefresh(); Sync(false); }
+        static void Loaded()
+        {
+            unloading=false;
+            try
+            {
+                var game=Game.Instance;
+                if(game?.Player!=null && (game.CurrentlyLoadedArea?.IsShipArea==true || game.Player.CapitalPartyMode))
+                    game.Player.Settings?.List?.Remove(RequiredKey);
+            }
+            catch(Exception e) { Warn(e); }
+        }
+        static void Tick(TurnController __instance)
+        {
+            if(!ready || unloading || busy) return;
+            if(__instance.TurnBasedModeActive || held.Count!=0) Sync(__instance.TurnBasedModeActive);
+            Portraits.RefreshIfNeeded();
+        }
+
+        internal static void Draw()
+        {
+            GUILayout.Space(10);
+            GUILayout.BeginVertical(GUI.skin.box);
+            try
+            {
+                GUILayout.Label("Combat party");
+                if(!ready) { GUILayout.Label("Combat party patches unavailable. See GameLogFull.txt."); return; }
+                var game=Game.Instance;
+                var p=game?.Player;
+                bool enabled=!unloading && p!=null && game.LoadedAreaState!=null && Enabled(p);
+                if(unloading || p==null || game.LoadedAreaState==null || p.Settings?.List==null || !Normal(p))
+                {
+                    GUILayout.Label("Choose combatants while exploring with the Rogue Trader.");
+                    return;
+                }
+                if(p.IsInCombat || game.TurnController.TurnBasedModeActive || held.Count>0)
+                {
+                    GUILayout.Label("Finish combat to change participants.");
+                    return;
+                }
+                bool next=GUILayout.Toggle(enabled,"Choose combat participants for this save");
+                bool changed=next!=enabled;
+                if(next)
+                {
+                    var members=p.Party.Where(u=>Member(p,u)).ToList();
+                    bool respect=Override(p);
+                    if(GUILayout.Toggle(respect,"Always include quest-locked companions in combat")!=respect)
+                    {
+                        respect=!respect;
+                        if(respect) p.Settings.List.Remove(OverrideKey);
+                        else p.Settings.List[OverrideKey]="off";
+                    }
+                    var locked=new HashSet<string>();
+                    if(respect) foreach(var u in members) if(Required(p,u)) locked.Add(u.UniqueId);
+                    if(locked.Count>0) GUILayout.Label("Required companions fight even when unchecked. Your choice applies again after the lock ends.");
+                    GUILayout.Label("Checked companions fight alongside the Rogue Trader. Pets follow their owners.");
+                    GUILayout.Label("Unchecked companions return automatically after combat.");
+                    GUILayout.Label("Combatants including the Rogue Trader: "+(1+members.Count(u=>!reserves.Contains(u.UniqueId)||locked.Contains(u.UniqueId))));
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button("Select all",GUILayout.Width(160))) { reserves.Clear(); changed=true; }
+                    if(GUILayout.Button(locked.Count>0?"Reserve all optional":"Rogue Trader only",GUILayout.Width(220)))
+                    {
+                        foreach(var u in members) if(!locked.Contains(u.UniqueId)) reserves.Add(u.UniqueId);
+                        changed=true;
+                    }
+                    GUILayout.EndHorizontal();
+                    foreach(var u in members)
+                    {
+                        bool selected=!reserves.Contains(u.UniqueId);
+                        string label=u.CharacterName+(locked.Contains(u.UniqueId)?"  (required in combat)":"");
+                        if(GUILayout.Toggle(selected,label)==selected) continue;
+                        if(selected) reserves.Add(u.UniqueId); else reserves.Remove(u.UniqueId);
+                        changed=true;
+                    }
+                }
+                if(changed)
+                {
+                    p.Settings.List[Key]=Encode(next,reserves,p.MainCharacterEntity.UniqueId);
+                    previous=null;
+                }
+            }
+            finally { GUILayout.EndVertical(); }
+        }
+    }
+}

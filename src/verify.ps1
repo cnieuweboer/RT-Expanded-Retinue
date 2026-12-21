@@ -1,0 +1,21 @@
+param([Parameter(Mandatory=$true)][string]$Game)
+$ErrorActionPreference='Stop'
+$managed=Join-Path $Game 'WH40KRT_Data\Managed'
+$sdk=dotnet --list-sdks | Select-Object -Last 1
+if ($sdk -notmatch '^(\S+) \[(.+)\]') {throw 'Install a .NET SDK'}
+$csc=Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
+$test=Join-Path $PSScriptRoot '..\test'
+$pkg=Join-Path $PSScriptRoot '..\package\ExpandedRetinue'
+New-Item -ItemType Directory -Force $test | Out-Null
+# Only the ModSettings base type and ModEntry signature are needed outside Unity.
+# Never put this stub in the game or in the distribution package.
+'namespace UnityModManagerNet { public class UnityModManager { public class ModEntry {} public class ModSettings { public virtual void Save(ModEntry entry){} } } }' | Set-Content "$test\Stub.cs"
+Push-Location $managed
+try {
+    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -target:library "-out:$test\UnityModManager.dll" "$test\Stub.cs"
+    if($LASTEXITCODE) {throw 'Test stub compilation failed'}
+    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll -r:netstandard.dll -r:0Harmony.dll -r:UnityEngine.CoreModule.dll "-out:$test\Verify.exe" "$PSScriptRoot\Verify.cs"
+    if($LASTEXITCODE) {throw 'Test compilation failed'}
+} finally {Pop-Location}
+& "$test\Verify.exe" $managed $test $pkg
+if($LASTEXITCODE) {throw 'Verification failed'}
