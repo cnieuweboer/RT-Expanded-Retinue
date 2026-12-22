@@ -239,6 +239,7 @@ class Verify {
         }
         Console.WriteLine("Boarding hooks, rotated and linear platforms, 16 placements and fallback passed.");
         VerifyRaisedMarkers(scenes);
+        VerifySpectators(scenes,code);
         foreach(int width in Enumerable.Range(1,6)) {
             var pts=((IEnumerable<Vector3>)scenes.GetMethod("Candidates",Flags).Invoke(null,new object[]{Vector3.zero,Vector3.forward,1.5f,width})).ToList();
             if(pts.Distinct().Count()!=width*4 || pts.Any(v=>v.z>=0) || Math.Abs(pts.Average(v=>v.x))>0.01) throw new Exception("Row geometry");
@@ -423,6 +424,40 @@ class Verify {
             diff.Invoke(null,new object[]{visible,group,21})!=null) throw new Exception("Invalid portrait layout");
         Console.WriteLine("PC portrait targets, repeated swaps, sibling order and two-way paging for 13-32 units passed.");
     }
+    static void VerifySpectators(Type scenes,Assembly code) {
+        var action=code.GetType("Kingmaker.Designers.EventConditionActionSystem.Actions.PlayCutscene");
+        var run=AccessTools.DeclaredMethod(action,"RunAction");
+        if(run.ReturnType!=typeof(void) || run.IsStatic ||
+           scenes.GetMethod("Seat",Flags).GetParameters().Single().ParameterType!=action)
+            throw new Exception("Show seating hook");
+        var anchor=new Vector3(-45.742f,81,23.604f);
+        var center=new Vector3(-45.225f,81.023f,23.625f);
+        var points=((IEnumerable<Vector3>)scenes.GetMethod("SpectatorPoints",Flags)
+            .Invoke(null,new object[]{anchor,Vector3.right})).ToList();
+        var fits=scenes.GetMethod("FitsGround",Flags);
+        var slots=new List<Vector3>();
+        if(points.Count<10 || points.Any(p=>p.x>=anchor.x)) throw new Exception("Spectators in pit");
+        foreach(var p in points.Take(10)) {
+            if(Math.Abs(p.z-center.z)>2.71f || Math.Abs(p.x-(slots.Count<5?-47.925f:-49.275f))>.01f ||
+               !(bool)fits.Invoke(null,new object[]{slots,anchor,center.y,p,p}))
+                throw new Exception("Invalid spectator tile "+p);
+            slots.Add(p);
+            if((bool)fits.Invoke(null,new object[]{slots,anchor,center.y,p,p}))
+                throw new Exception("Reused spectator tile");
+        }
+        // Pre-show save: a servant and five nobles, plus the back wall at (-37,21).
+        var occupied=new HashSet<(int,int)>{(-37,18),(-36,13),(-37,14),(-36,14),(-37,20),(-36,21)};
+        slots.Clear();
+        foreach(var p in points) {
+            int x=(int)Math.Floor(p.x/1.35f), z=(int)Math.Floor(p.z/1.35f);
+            if(x< -37 || x> -35 || z<13 || z>21 || (x==-37 && z==21) || occupied.Contains((x,z))) continue;
+            var tile=new Vector3((x+.5f)*1.35f,center.y,(z+.5f)*1.35f);
+            if((bool)fits.Invoke(null,new object[]{slots,anchor,center.y,p,tile})) slots.Add(tile);
+        }
+        if(slots.Count!=12) throw new Exception("Lacerax occupied layout: "+slots.Count);
+        Console.WriteLine("Lacerax seating hook, ten primary positions and 12 usable tiles with saved NPCs passed.");
+    }
+
     static void VerifyRaisedMarkers(Type scenes) {
         // DW_SC_CenterDialogue_Fight. Logged locators and flat, walkable tile
         // ranges for rows 11 through 20 of the camp grid, before occupancy.

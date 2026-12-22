@@ -7,7 +7,7 @@ if ($sdk -notmatch '^(\S+) \[(.+)\]') {throw 'Install a .NET SDK'}
 $csc=Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
 $out=Join-Path $PSScriptRoot '..\package\ExpandedRetinue'
 New-Item -ItemType Directory -Force $out | Out-Null
-$refs= 'mscorlib','System','System.Core','System.Xml','netstandard','UnityEngine','UnityEngine.CoreModule','UnityEngine.IMGUIModule','Code','0Harmony','Owlcat.Runtime.UI','Owlcat.Runtime.Core','UniRx','RogueTrader.GameCore','AstarPathfindingProject','Kingmaker.Blueprints.Base','Kingmaker.PubSubSystem.Core.Interfaces','Owlcat.Runtime.UniRx','UnityEngine.TextRenderingModule','UnityEngine.UI','StateHasher','CountingGuard' | ForEach-Object {"-r:$managed\$_.dll"}
+$refs= 'mscorlib','System','System.Core','System.Xml','netstandard','UnityEngine','UnityEngine.CoreModule','UnityEngine.IMGUIModule','Code','0Harmony','Owlcat.Runtime.UI','Owlcat.Runtime.Core','UniRx','RogueTrader.GameCore','AstarPathfindingProject','Kingmaker.Blueprints.Base','Kingmaker.PubSubSystem.Core.Interfaces','Owlcat.Runtime.UniRx','UnityEngine.TextRenderingModule','UnityEngine.UI','StateHasher','CountingGuard','ContextData' | ForEach-Object {"-r:$managed\$_.dll"}
 $refs=$refs | ForEach-Object { $_.Replace("$managed\","") }
 Push-Location $managed
 try {

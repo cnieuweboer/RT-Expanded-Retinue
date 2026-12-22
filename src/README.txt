@@ -1,8 +1,18 @@
-EXPANDED RETINUE  0.3.21
+EXPANDED RETINUE  0.3.23
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 16 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.3.23
+
+The Lacerax show checks each standing spot behind the Rogue Trader
+independently so a shifted grid lookup cannot move a row into the wall.
+
+NEW IN 0.3.22
+
+Extra companions stand behind the Rogue Trader during the Lacerax show
+on the Feudal World. The six scripted seat assignments are unchanged.
 
 NEW IN 0.3.21
 

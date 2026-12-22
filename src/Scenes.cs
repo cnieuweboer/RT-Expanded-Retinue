@@ -7,6 +7,8 @@ using HarmonyLib;
 using Kingmaker;
 using Kingmaker.AreaLogic.Cutscenes;
 using Kingmaker.AreaLogic.Cutscenes.Commands;
+using Kingmaker.Designers.EventConditionActionSystem.ContextData;
+using PlayCutscene = Kingmaker.Designers.EventConditionActionSystem.Actions.PlayCutscene;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using UnityEngine;
@@ -23,6 +25,9 @@ namespace ExpandedRetinue
         }
         [ThreadStatic] static Batch current;
         [ThreadStatic] static string lift;
+        [ThreadStatic] static Transform arena;
+        struct Context { public string Lift; public Transform Arena; }
+        static readonly Dictionary<string,float> standing = new Dictionary<string,float>();
         static HarmonyMethod Patch(string name) => new HarmonyMethod(typeof(Scenes),name);
         internal static MethodInfo Callback(Type type)
         {
@@ -42,16 +47,35 @@ namespace ExpandedRetinue
                 h.Patch(AccessTools.DeclaredMethod(t,"OnRun"),prefix:Patch(nameof(Enter)),finalizer:Patch(nameof(Leave)));
                 h.Patch(Callback(t),transpiler:Patch(nameof(Position)));
             }
+            h.Patch(AccessTools.DeclaredMethod(typeof(PlayCutscene),"RunAction"),prefix:Patch(nameof(Seat)));
         }
 
         static bool MarksPlatform(Gate gate) => gate?.Tracks?.Any(t=>t.Commands.Any(c=>
             c is CommandMarkPartyOnPlatform || c is CommandMarkPartyOnElevatorSpan)) == true;
 
         // Check the boarding step, not every move in a scene that includes a ride.
-        static void Enter(CommandBase __instance,CutscenePlayerData __0,out string __state)
+        static void Enter(CommandBase __instance,CutscenePlayerData __0,out Context __state)
         {
-            __state=lift;
+            __state=new Context { Lift=lift, Arena=arena };
             lift=null;
+            arena=null;
+            // FW_HideAndSeek_Show_Start, initial party translocation only.
+            if(__instance is CommandTranslocateParty && __instance.AssetGuid=="b3e17d13cabb47c08d68402ca71c0a28" &&
+               __0?.Cutscene?.AssetGuid=="b0dce4ccd81b49f49807875fc3ac7fa0")
+            {
+                standing.Clear();
+                if(!Main.S.Position) return;
+                try
+                {
+                    // Player_Point is the later solo destination, outside the two banks of seats.
+                    arena=new Kingmaker.Blueprints.EntityReference {
+                        UniqueId="6cb803b7-8fcc-4f10-85fd-55e260137dea"
+                    }.FindView()?.ViewTransform;
+                    if(arena==null) Main.Trace("Lacerax Player_Point missing");
+                }
+                catch(Exception e) { Main.Trace("Lacerax locator: "+e.Message); }
+                return;
+            }
             if(!Main.S.Position || __0==null) return;
             try
             {
@@ -64,7 +88,7 @@ namespace ExpandedRetinue
             }
             catch(Exception e) { Main.Trace("Platform detection failed: "+e.Message); }
         }
-        static void Leave(string __state) { lift=__state; }
+        static void Leave(Context __state) { lift=__state.Lift; arena=__state.Arena; }
         static void Begin(out Batch __state)
         {
             __state=current;
@@ -117,7 +141,8 @@ namespace ExpandedRetinue
                     if(unit!=p.MainCharacterEntity && p.PartyCharacters.Count>6 &&
                         p.PartyCharacters.Any(r=>ReferenceEquals(r.Entity,unit)))
                     {
-                        bool found=lift!=null ? Compact(b.Slots,original,out result) :
+                        bool found=arena!=null ? PlaceSpectator(b,unit,original,out result) :
+                            lift!=null ? Compact(b.Slots,original,out result) :
                             Find(b,marker.forward,original,out result);
                         if(Main.S.DebugLog)
                             Main.Trace($"Area {Game.Instance.CurrentlyLoadedArea?.name}, actor {unit.UniqueId}, assignment {b.Slots.Count+1}: {original} -> {result} ({(found?"moved":"kept marker")})");
@@ -132,6 +157,75 @@ namespace ExpandedRetinue
             if(result==original) b.Originals.Add(original);
             b.Slots.Add(result);
             return result;
+        }
+
+        // The back wall leaves two full rows. Try the outer edges last.
+        internal static IEnumerable<Vector3> SpectatorPoints(Vector3 anchor,Vector3 forward)
+        {
+            // This arena's cell boundaries are multiples of 1.35 m. Query the
+            // center of each target cell so one displaced lookup cannot shift both rows.
+            const float tile=1.35f;
+            var right=Vector3.Cross(Vector3.up,forward);
+            Vector3 Target(int row,int col)
+            {
+                var p=anchor+(right*col-forward*row)*tile;
+                p.x=((float)Math.Floor(p.x/tile)+0.5f)*tile;
+                p.z=((float)Math.Floor(p.z/tile)+0.5f)*tile;
+                return p;
+            }
+            foreach(int row in new[]{2,3})
+                foreach(int col in new[]{0,-1,1,-2,2})
+                    yield return Target(row,col);
+            foreach(int row in new[]{2,3,1})
+                foreach(int col in new[]{-3,3})
+                    yield return Target(row,col);
+        }
+
+        static bool PlaceSpectator(Batch b,BaseUnitEntity unit,Vector3 original,out Vector3 result)
+        {
+            result=original;
+            var anchor=arena.position;
+            var start=GridAreaHelper.GetNearestNodeXZ(anchor);
+            if(start==null || !start.Walkable) return false;
+            var forward=arena.forward;
+            forward.y=0;
+            forward.Normalize();
+            float floor=start.Vector3Position.y;
+            int invalid=0,unsafePosition=0,occupied=0;
+            foreach(var candidate in SpectatorPoints(anchor,forward))
+            {
+                var node=GridAreaHelper.GetNearestNodeXZ(candidate);
+                if(node==null || !node.Walkable || node.GraphIndex!=start.GraphIndex || node.Area!=start.Area)
+                { invalid++; continue; }
+                var pos=node.Vector3Position;
+                if(Vector3.Dot(pos-anchor,forward)>=0 || !FitsGround(b.Slots,anchor,floor,candidate,pos))
+                { unsafePosition++; continue; }
+                if(node.ContainsUnit()) { occupied++; continue; }
+                standing[unit.UniqueId]=arena.eulerAngles.y;
+                result=pos;
+                return true;
+            }
+            if(Main.S.DebugLog)
+                Main.Trace($"Lacerax no space for {unit.UniqueId}, anchor={anchor}, grid={start.Vector3Position}, invalid={invalid}, spacing/ground={unsafePosition}, occupied={occupied}");
+            return false;
+        }
+
+        // Only this show's party loop. Preserve Eogunn's separate animation and later scripted moves.
+        static bool Seat(PlayCutscene __instance)
+        {
+            if(standing.Count==0) return true;
+            bool chair=__instance.name=="$PlayCutscene$54579b2d-bd82-4ae3-9bd0-d5fb8db12c3b";
+            if(!chair && __instance.name!="$PlayCutscene$4e654ff2-944f-41ef-a8bb-0fe0ab0d403d") return true;
+            var unit=PartyUnitData.Current?.Unit;
+            if(unit==null || !standing.TryGetValue(unit.UniqueId,out float yaw)) return true;
+            try
+            {
+                unit.SetOrientation(yaw);
+                unit.UpdateViewTransformImmediately();
+                if(Main.S.DebugLog) Main.Trace("Lacerax standing spectator "+unit.UniqueId);
+            }
+            catch(Exception e) { Main.Trace("Lacerax facing: "+e.Message); }
+            return !chair;
         }
 
         // Sample triangles between the six anchors. Even on a rotated lift or a

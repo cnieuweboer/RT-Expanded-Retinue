@@ -6,7 +6,7 @@ Expanded Retinue is a single-player Unity Mod Manager mod for Warhammer 40,000 R
 
 ## Build and test
 
-Version 0.3.21 targets Rogue Trader 1.7.2.2442. Install a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
+Version 0.3.23 targets Rogue Trader 1.7.2.2442. Install a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
 
 ```powershell
 $game = 'D:\Games\Warhammer 40,000 Rogue Trader'
