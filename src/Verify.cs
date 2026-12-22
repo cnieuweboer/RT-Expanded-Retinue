@@ -50,10 +50,17 @@ class Verify {
             throw new Exception("Bird ascent default");
         VerifyAscent(asm,code,settings);
         var cap=main.GetMethod("Limit",Flags);
-        foreach(int n in new[]{-1,6,8,12,15,16,17,100}) {
+        foreach(int n in new[]{-1,6,8,12,15,16,17,24,25,100}) {
             settings.GetType().GetField("Maximum").SetValue(settings,n);
-            if((int)cap.Invoke(null,null)!=Math.Max(6,Math.Min(16,n))) throw new Exception("Cap");
+            if((int)cap.Invoke(null,null)!=Math.Max(6,Math.Min(24,n))) throw new Exception("Cap");
         }
+        var label=main.GetMethod("PartyLabel",Flags);
+        for(int n=6;n<=24;n++) {
+            var text=(string)label.Invoke(null,new object[]{n});
+            if(!text.Contains(n.ToString()) || text.Contains("(experimental)")!=(n>16))
+                throw new Exception("Party size label "+n);
+        }
+        Console.WriteLine("Party size label checked at every setting from 6 to 24.");
         Check(main,"Picker",common.GetConstructors().Single(),3);
         Check(main,"Manual",AccessTools.Method(vm,"CanMoveCharacterFromRemoteToParty"),1);
         var rec=asm.GetType("ExpandedRetinue.Recruitment");
@@ -111,10 +118,10 @@ class Verify {
             if(string.Join(",",result)!=test.want) throw new Exception("Roster mismatch");
         }
         Console.WriteLine("Roster filtering and capacity passed.");
-        var all=Enumerable.Range(1,15).Select(n=>"u"+n).ToList();
+        var all=Enumerable.Range(1,23).Select(n=>"u"+n).ToList();
         var selected=(List<string>)match.Invoke(null,new object[]{all.ToArray(),all,(Func<string,string>)(x=>x),
-            (Func<string,bool>)(x=>true),(Func<string,bool>)(x=>false),false,15});
-        if(!selected.SequenceEqual(all)) throw new Exception("16-character roster");
+            (Func<string,bool>)(x=>true),(Func<string,bool>)(x=>false),false,23});
+        if(!selected.SequenceEqual(all)) throw new Exception("24-character roster");
         var combat=asm.GetType("ExpandedRetinue.Combat");
         var grid=code.GetType("Kingmaker.Controllers.CustomGridNodeController",true);
         var getNodes=AccessTools.DeclaredMethod(grid,"GetUnitNodes");
@@ -203,7 +210,7 @@ class Verify {
                 if(hook==null || PatchProcessor.GetOriginalInstructions(hook).Count==0) throw new Exception(method);
             }
         }
-        Console.WriteLine("16-character roster, reserve rules, pets, story bypass, save preferences and combat hook targets passed.");
+        Console.WriteLine("24-character roster, reserve rules, pets, story bypass, save preferences and combat hook targets passed.");
         foreach(var name in new[]{"CommandTranslocateParty","CommandMoveParty"}) {
             var command=code.GetType("Kingmaker.AreaLogic.Cutscenes.Commands."+name);
             var run=AccessTools.DeclaredMethod(command,"OnRun");
@@ -221,7 +228,7 @@ class Verify {
                 float x=line?i*0.7f:i%3, z=line?0:i/3;
                 return new Vector3(9+x-z,2,-27+x+z);
             }).ToList();
-            for(int i=6;i<(line?8:16);i++) {
+            for(int i=6;i<(line?8:24);i++) {
                 var call=new object[]{slots,slots[0],null};
                 if(!(bool)compact.Invoke(null,call)) throw new Exception("No lift position");
                 var pos=(Vector3)call[2];
@@ -237,7 +244,7 @@ class Verify {
             var call=new object[]{slots,slots[0],null};
             if((bool)compact.Invoke(null,call) || !slots[0].Equals(call[2])) throw new Exception("Lift fallback");
         }
-        Console.WriteLine("Boarding hooks, rotated and linear platforms, 16 placements and fallback passed.");
+        Console.WriteLine("Boarding hooks, rotated and linear platforms, 24 placements and fallback passed.");
         VerifyRaisedMarkers(scenes);
         VerifySpectators(scenes,code);
         foreach(int width in Enumerable.Range(1,6)) {
@@ -248,19 +255,19 @@ class Verify {
         var f=asm.GetType("ExpandedRetinue.Formations");
         var custom=code.GetType("Kingmaker.Formations.PartyFormationCustom");
         var field=custom.GetField("m_Positions",BindingFlags.NonPublic|BindingFlags.Instance);
-        foreach(int count in new[]{0,6,12,13,16,19,20,23,24,25,31,32,33})
+        foreach(int count in new[]{0,6,12,13,16,19,20,23,24,25,31,32,33,47,48,49})
         foreach(float scale in new[]{0.5f,1f,2f}) {
             var old=Enumerable.Range(0,count).Select(i=>new Vector2(i%4+0.125f,-(i/4))).ToArray();
             var obj=Activator.CreateInstance(custom,new object[]{old});
             f.GetMethod("Grow",Flags).Invoke(null,new object[]{obj,scale});
             var grown=(Vector2[])field.GetValue(obj);
-            if(grown.Length!=Math.Max(count,32) || grown.Distinct().Count()!=grown.Length ||
+            if(grown.Length!=Math.Max(count,48) || grown.Distinct().Count()!=grown.Length ||
                !grown.Take(count).SequenceEqual(old)) throw new Exception("Saved offsets");
             grown[22]=new Vector2(18.5f,-20.5f);
             f.GetMethod("Grow",Flags).Invoke(null,new object[]{obj,scale});
             if(field.GetValue(obj)!=grown || grown[22].x!=18.5f) throw new Exception("Lost edit");
         }
-        for(int n=7;n<=32;n++) for(int split=1;split<n;split++){
+        for(int n=7;n<=48;n++) for(int split=1;split<n;split++){
             var old=Enumerable.Range(0,n).Select(i=>new Vector2(i,i==0?0:i<split?-2:-4)).ToArray();
             var result=(Vector2[])f.GetMethod("Wrap",Flags).Invoke(null,new object[]{old,1.7f,2f});
             if(result.Distinct().Count()!=n || result[0]!=old[0] || result.GroupBy(v=>v.y).Any(g=>g.Count()>6)
@@ -273,7 +280,7 @@ class Verify {
         }
         var view=code.GetType("Kingmaker.Code.UI.MVVM.View.Formation.Base.FormationCharacterBaseView");
         Check(f,"KeepOffsets",AccessTools.DeclaredMethod(view,"SetupPosition"),2);
-        Console.WriteLine("32-slot custom formations, saved edits, Auto wrapping and panel fit passed.");
+        Console.WriteLine("48-slot custom formations, saved edits, Auto wrapping and panel fit passed.");
     }
     static void VerifyPortraits(Type patch,Assembly code) {
         var restore=(Func<string,List<string>,List<string>>)patch.GetMethod("Restore",Flags)
@@ -298,8 +305,8 @@ class Verify {
         held.Clear();
         if(!restore(saveA,participating(units,held.Contains)).SequenceEqual(chosen) || !units.SequenceEqual(initial))
             throw new Exception("Exploration order after combat");
-        for(int size=1;size<=32;size++) {
-            var full=Enumerable.Range(0,32).Select(x=>x.ToString()).ToList();
+        for(int size=1;size<=48;size++) {
+            var full=Enumerable.Range(0,48).Select(x=>x.ToString()).ToList();
             var shown=participating(full,id=>int.Parse(id)>=size);
             int last=Math.Max(0,shown.Count-12);
             if(shown.Count!=size || (last>0)!=(size>12) ||
@@ -321,7 +328,7 @@ class Verify {
         if(!restore(saveA,joined).SequenceEqual(chosen.Concat(new[]{"new","pet:new"})) ||
            !restore("rt\nrt\nunknown\n",units).SequenceEqual(units))
             throw new Exception("New or stale portrait IDs");
-        for(int n=1;n<=32;n++) {
+        for(int n=1;n<=48;n++) {
             var all=Enumerable.Range(0,n).Select(i=>"unit"+i).ToList();
             var old=merge(null,all);
             var next=all.Where((id,i)=>i%3!=1).Reverse().Concat(new[]{"added"}).ToList();
@@ -343,7 +350,7 @@ class Verify {
             if(modified.Count!=original.Count+reads*3 || modified.Count(i=>i.Calls(patch.GetMethod("VisibleGroup",Flags)))!=reads)
                 throw new Exception("Combat portrait filter "+target.Name);
         }
-        Console.WriteLine("Combat portraits, simulated reload, 1-32 visible units, paging and keyboard hooks passed.");
+        Console.WriteLine("Combat portraits, simulated reload, 1-48 visible units, paging and keyboard hooks passed.");
         foreach(var hook in new[]{AccessTools.DeclaredMethod(bar,"BindViewImplementation"),
             AccessTools.DeclaredMethod(bar,"UpdateLayout"),AccessTools.DeclaredMethod(portrait,"OnBeginDrag"),
             AccessTools.DeclaredMethod(portrait,"SetSelected"),AccessTools.DeclaredMethod(code.GetType("Kingmaker.Code.UI.MVVM.VM.Party.PartyCharacterVM"),"HandleUnitClick"),
@@ -363,7 +370,7 @@ class Verify {
         if(ordered(positions)) throw new Exception("Crossed portraits");
         Console.WriteLine("Portrait layout checks detected last-on-first overlap and crossed slots.");
         var diff=patch.GetMethod("Differences",Flags).MakeGenericMethod(typeof(object));
-        var group=Enumerable.Range(0,32).Select(x=>new object()).ToArray();
+        var group=Enumerable.Range(0,48).Select(x=>new object()).ToArray();
         // Reproduce the 14-unit snap-back. The live roster returns to its
         // original order between swaps and again before mouse-up.
         var capture=patch.GetMethod("Capture",Flags).MakeGenericMethod(typeof(object));
@@ -397,7 +404,7 @@ class Verify {
         var elements=Enumerable.Range(0,12).Select(x=>new object()).ToArray();
         var before=new object();
         var after=new object();
-        foreach(int count in new[]{13,16,19,32}) {
+        foreach(int count in new[]{13,16,19,32,48}) {
             var actual=group.Take(count).ToArray();
             foreach(int offset in Enumerable.Range(0,count-11).Concat(Enumerable.Range(0,count-11).Reverse())) {
                 var original=actual.ToArray();
@@ -421,8 +428,8 @@ class Verify {
             }
         }
         if(layout.Invoke(null,new object[]{elements,elements.Select(x=>elements[0]).ToArray()})!=null ||
-            diff.Invoke(null,new object[]{visible,group,21})!=null) throw new Exception("Invalid portrait layout");
-        Console.WriteLine("PC portrait targets, repeated swaps, sibling order and two-way paging for 13-32 units passed.");
+            diff.Invoke(null,new object[]{visible,group,group.Length-11})!=null) throw new Exception("Invalid portrait layout");
+        Console.WriteLine("PC portrait targets, repeated swaps, sibling order and two-way paging for 13-48 units passed.");
     }
     static void VerifySpectators(Type scenes,Assembly code) {
         var action=code.GetType("Kingmaker.Designers.EventConditionActionSystem.Actions.PlayCutscene");

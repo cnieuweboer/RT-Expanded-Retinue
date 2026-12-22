@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.3.23.0")]
+[assembly: AssemblyVersion("0.3.24.0")]
 
 namespace ExpandedRetinue
 {
@@ -34,7 +34,10 @@ namespace ExpandedRetinue
         static bool scenes,formations,birdTiming;
         const string Key = "ExpandedRetinue.Roster.v1";
         static readonly ConditionalWeakTable<Player,string[]> Memory = new ConditionalWeakTable<Player,string[]>();
-        internal static int Limit() => S.Expand ? Math.Max(6, Math.Min(S.Maximum,16)) : 6;
+        internal const int PartyCapacity=24;
+        static string PartyLabel(int value) => "Maximum characters including Rogue Trader  " + value +
+            (value>16 ? " (experimental)" : "");
+        internal static int Limit() => S.Expand ? Math.Max(6, Math.Min(S.Maximum,PartyCapacity)) : 6;
         static int InitialLimit() => S.Remember ? Limit() : 6;
         internal static void Trace(string message) { if (S.DebugLog) Mod.Logger.Log(message); }
         internal static HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(Main),name);
@@ -63,7 +66,7 @@ namespace ExpandedRetinue
             try { Scenes.Install(sh); scenes = true; entry.Logger.Log("Movement and teleport patches loaded."); }
             catch(Exception e) { entry.Logger.Error("Cutscene support unavailable. " + e); sh.UnpatchAll(sh.Id); }
             var fh = new Harmony("expandedretinue.formations");
-            try { Formations.Install(fh); formations=true; entry.Logger.Log("Formation support loaded for 32 units including pets."); }
+            try { Formations.Install(fh); formations=true; entry.Logger.Log($"Formation support loaded for {Formations.Capacity} units including pets."); }
             catch(Exception e) { entry.Logger.Error("Formation support unavailable. " + e); fh.UnpatchAll(fh.Id); }
             var birds = new Harmony("expandedretinue.birdtraversal");
             try { BirdTraversal.Install(birds); birdTiming=true; entry.Logger.Log($"Bird traversal timing loaded. Normalize ascent={S.NormalizeBirdAscent}."); }
@@ -81,14 +84,14 @@ namespace ExpandedRetinue
 
         static int Slider(string label,int value,int min,int max)
         {
-            GUILayout.Label(label + "  " + value);
+            GUILayout.Label(label);
             return Mathf.RoundToInt(GUILayout.HorizontalSlider(value,min,max,GUILayout.Width(320)));
         }
         static void Draw(Entry e)
         {
             S.Expand = GUILayout.Toggle(S.Expand,"Expand party size");
-            if (S.Expand) S.Maximum = Slider("Maximum characters including Rogue Trader",S.Maximum,6,16);
-            GUILayout.Label(formations ? "Formation capacity is 32 including pets." : "Formation support unavailable. Stay at 12 units including pets.");
+            if (S.Expand) S.Maximum = Slider(PartyLabel(S.Maximum),S.Maximum,6,PartyCapacity);
+            GUILayout.Label(formations ? $"Formation capacity is {Formations.Capacity} including pets." : "Formation support unavailable. Stay at 12 units including pets.");
             S.Remember = GUILayout.Toggle(S.Remember,"Remember the last confirmed party");
             if (S.Remember) S.Persist = GUILayout.Toggle(S.Persist,"Keep roster in each game save");
             Combat.Draw();
@@ -106,7 +109,7 @@ namespace ExpandedRetinue
                 S.Position = GUILayout.Toggle(S.Position,"Separate overlapping extras in cutscenes");
                 if (S.Position)
                 {
-                    S.Width = Slider("Characters per extra row",S.Width,1,6);
+                    S.Width = Slider("Characters per extra row  " + S.Width,S.Width,1,6);
                     GUILayout.Label($"Spacing in meters  {S.Spacing:F1}");
                     S.Spacing = Mathf.RoundToInt(GUILayout.HorizontalSlider(S.Spacing,1.2f,2.5f,GUILayout.Width(320))*10f)/10f;
                 }

@@ -1,8 +1,14 @@
-EXPANDED RETINUE  0.3.23
+EXPANDED RETINUE  0.3.24
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
-Bring up to 16 characters on expeditions and choose who fights. The Rogue
+Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.3.24
+
+The party size slider now goes up to 24 including the Rogue Trader.
+Limits above 16 are experimental. Formations support up to 48 units
+including pets. Modded companions have not been tested in-game.
 
 NEW IN 0.3.23
 
@@ -128,7 +134,7 @@ If updating manually, keep your Settings.xml.
 
 GETTING STARTED
 
-The default party limit is 12. Set the slider anywhere from 6 to 16.
+The default party limit is 12. Set the slider anywhere from 6 to 24.
 Confirm your group at the usual party selection screen. The mod remembers
 eligible companions for the next selection, with required characters first.
 
@@ -145,7 +151,7 @@ scripted fight, include any companion the quest needs.
 FORMATIONS AND CUTSCENES
 
 Custom formations gain extra rows as needed. Auto wraps long rows. The
-formation limit is 32 units including pets. Groups above 20 total units
+formation limit is 48 units including pets. Groups above 20 total units
 have limited testing. Keep a separate save before trying large groups.
 
 Cutscene spacing and combat reserves are experimental. Some scenes may

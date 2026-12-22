@@ -1,10 +1,10 @@
-# Expanded Retinue 0.3.23
+# Expanded Retinue 0.3.24
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.3.23 targets Rogue Trader 1.7.2.2442. The game changed how units update their tile blockers, which affected combat reserves and their pets in 0.3.8. Players on the previous game build should keep 0.3.8. Existing settings and saves require no conversion.
+Version 0.3.24 targets Rogue Trader 1.7.2.2442. The game changed how units update their tile blockers, which affected combat reserves and their pets in 0.3.8. Players on the previous game build should keep 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -47,9 +47,9 @@ Under Movement, **Normalize bird animation speed for ascending stairs** is on by
 
 ## Large formations
 
-The party limit is adjustable from 6 to 16 selectable characters including the Rogue Trader. The formation supports up to 32 total units including pets. When a preset runs out of positions, the mod adds rows behind your existing layout. Custom positions remain editable and use the game's own save data. Restore to Default still replaces your edits. Auto keeps the game's role assignments and wraps long lines at six units. The editor fits larger groups in the available space and adjusts mouse and controller drag limits.
+The party limit is adjustable from 6 to 24 selectable characters including the Rogue Trader. The default is 12. Limits above 16 are experimental. Modded companions have not been tested in-game. The formation supports up to 48 total units including pets. When a preset runs out of positions, the mod adds rows behind your existing layout. Custom positions remain editable and use the game's own save data. Restore to Default still replaces your edits. Auto keeps the game's role assignments and wraps long lines at six units. The editor fits larger groups in the available space and adjusts mouse and controller drag limits.
 
-Start with 13 total units, including pets. Try both Auto and a custom preset. Move the last portrait, close and reopen the editor, save, reload, and change areas. Check that the added unit has its own position in open terrain. Narrow passages and scripted scenes can still compress the group. The installed game's area-entry and walking buffers are sized from the group count. Live transitions with 21 to 32 units remain unverified. Keep a separate save before trying them.
+Start with 13 total units, including pets. Try both Auto and a custom preset. Move the last portrait, close and reopen the editor, save, reload, and change areas. Check that the added unit has its own position in open terrain. Narrow passages and scripted scenes can still compress the group. The installed game's area-entry and walking buffers are sized from the group count. Live transitions with 21 to 48 units remain unverified. Keep a separate save before trying them.
 
 ## Combat party
 

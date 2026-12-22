@@ -19,7 +19,7 @@ namespace ExpandedRetinue
 {
     internal static class Formations
     {
-        internal const int Capacity=32;
+        internal const int Capacity=2*Main.PartyCapacity;
         static readonly FieldInfo Positions=AccessTools.Field(typeof(PartyFormationCustom),"m_Positions");
         static readonly FieldInfo AutoPositions=AccessTools.Field(typeof(PartyFormationAuto),"m_Positions");
         static readonly FieldInfo Container=AccessTools.Field(typeof(FormationBaseView),"m_CharacterContainer");
@@ -99,7 +99,7 @@ namespace ExpandedRetinue
             try
             {
                 Grow(__instance,BlueprintRoot.Instance.Formations.FormationsScale);
-                Main.Trace("Extended custom formation to 32 positions.");
+                Main.Trace($"Extended custom formation to {Capacity} positions.");
             }
             catch(Exception e) { Report(e); }
         }
