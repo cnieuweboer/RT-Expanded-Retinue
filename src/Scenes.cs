@@ -7,8 +7,6 @@ using HarmonyLib;
 using Kingmaker;
 using Kingmaker.AreaLogic.Cutscenes;
 using Kingmaker.AreaLogic.Cutscenes.Commands;
-using Kingmaker.Designers.EventConditionActionSystem.ContextData;
-using PlayCutscene = Kingmaker.Designers.EventConditionActionSystem.Actions.PlayCutscene;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using UnityEngine;
@@ -25,9 +23,9 @@ namespace ExpandedRetinue
         }
         [ThreadStatic] static Batch current;
         [ThreadStatic] static string lift;
-        [ThreadStatic] static Transform arena;
-        struct Context { public string Lift; public Transform Arena; }
-        static readonly Dictionary<string,float> standing = new Dictionary<string,float>();
+        [ThreadStatic] static Lacerax arena;
+        [ThreadStatic] static bool keepScripted;
+        struct Context { public string Lift; public Lacerax Arena; public bool KeepScripted; }
         static HarmonyMethod Patch(string name) => new HarmonyMethod(typeof(Scenes),name);
         internal static MethodInfo Callback(Type type)
         {
@@ -47,7 +45,6 @@ namespace ExpandedRetinue
                 h.Patch(AccessTools.DeclaredMethod(t,"OnRun"),prefix:Patch(nameof(Enter)),finalizer:Patch(nameof(Leave)));
                 h.Patch(Callback(t),transpiler:Patch(nameof(Position)));
             }
-            h.Patch(AccessTools.DeclaredMethod(typeof(PlayCutscene),"RunAction"),prefix:Patch(nameof(Seat)));
         }
 
         static bool MarksPlatform(Gate gate) => gate?.Tracks?.Any(t=>t.Commands.Any(c=>
@@ -56,24 +53,16 @@ namespace ExpandedRetinue
         // Check the boarding step, not every move in a scene that includes a ride.
         static void Enter(CommandBase __instance,CutscenePlayerData __0,out Context __state)
         {
-            __state=new Context { Lift=lift, Arena=arena };
+            __state=new Context { Lift=lift, Arena=arena, KeepScripted=keepScripted };
             lift=null;
             arena=null;
+            keepScripted=false;
             // FW_HideAndSeek_Show_Start, initial party translocation only.
             if(__instance is CommandTranslocateParty && __instance.AssetGuid=="b3e17d13cabb47c08d68402ca71c0a28" &&
                __0?.Cutscene?.AssetGuid=="b0dce4ccd81b49f49807875fc3ac7fa0")
             {
-                standing.Clear();
-                if(!Main.S.Position) return;
-                try
-                {
-                    // Player_Point is the later solo destination, outside the two banks of seats.
-                    arena=new Kingmaker.Blueprints.EntityReference {
-                        UniqueId="6cb803b7-8fcc-4f10-85fd-55e260137dea"
-                    }.FindView()?.ViewTransform;
-                    if(arena==null) Main.Trace("Lacerax Player_Point missing");
-                }
-                catch(Exception e) { Main.Trace("Lacerax locator: "+e.Message); }
+                arena=Lacerax.Prepare(__0);
+                keepScripted=arena==null;
                 return;
             }
             if(!Main.S.Position || __0==null) return;
@@ -88,11 +77,11 @@ namespace ExpandedRetinue
             }
             catch(Exception e) { Main.Trace("Platform detection failed: "+e.Message); }
         }
-        static void Leave(Context __state) { lift=__state.Lift; arena=__state.Arena; }
+        static void Leave(Context __state) { lift=__state.Lift; arena=__state.Arena; keepScripted=__state.KeepScripted; }
         static void Begin(out Batch __state)
         {
             __state=current;
-            current=Main.S.Position ? new Batch() : null;
+            current=Main.S.Position && !keepScripted ? new Batch() : null;
         }
         static void End(Batch __state)
         {
@@ -184,10 +173,10 @@ namespace ExpandedRetinue
         static bool PlaceSpectator(Batch b,BaseUnitEntity unit,Vector3 original,out Vector3 result)
         {
             result=original;
-            var anchor=arena.position;
+            var anchor=arena.Anchor.position;
             var start=GridAreaHelper.GetNearestNodeXZ(anchor);
             if(start==null || !start.Walkable) return false;
-            var forward=arena.forward;
+            var forward=arena.Anchor.forward;
             forward.y=0;
             forward.Normalize();
             float floor=start.Vector3Position.y;
@@ -201,31 +190,13 @@ namespace ExpandedRetinue
                 if(Vector3.Dot(pos-anchor,forward)>=0 || !FitsGround(b.Slots,anchor,floor,candidate,pos))
                 { unsafePosition++; continue; }
                 if(node.ContainsUnit()) { occupied++; continue; }
-                standing[unit.UniqueId]=arena.eulerAngles.y;
+                arena.Standing[unit.UniqueId]=arena.Anchor.eulerAngles.y;
                 result=pos;
                 return true;
             }
             if(Main.S.DebugLog)
                 Main.Trace($"Lacerax no space for {unit.UniqueId}, anchor={anchor}, grid={start.Vector3Position}, invalid={invalid}, spacing/ground={unsafePosition}, occupied={occupied}");
             return false;
-        }
-
-        // Only this show's party loop. Preserve Eogunn's separate animation and later scripted moves.
-        static bool Seat(PlayCutscene __instance)
-        {
-            if(standing.Count==0) return true;
-            bool chair=__instance.name=="$PlayCutscene$54579b2d-bd82-4ae3-9bd0-d5fb8db12c3b";
-            if(!chair && __instance.name!="$PlayCutscene$4e654ff2-944f-41ef-a8bb-0fe0ab0d403d") return true;
-            var unit=PartyUnitData.Current?.Unit;
-            if(unit==null || !standing.TryGetValue(unit.UniqueId,out float yaw)) return true;
-            try
-            {
-                unit.SetOrientation(yaw);
-                unit.UpdateViewTransformImmediately();
-                if(Main.S.DebugLog) Main.Trace("Lacerax standing spectator "+unit.UniqueId);
-            }
-            catch(Exception e) { Main.Trace("Lacerax facing: "+e.Message); }
-            return !chair;
         }
 
         // Sample triangles between the six anchors. Even on a rotated lift or a

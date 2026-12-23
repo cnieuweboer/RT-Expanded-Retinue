@@ -8,6 +8,9 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
+using Kingmaker.AreaLogic.Cutscenes;
+using Kingmaker.ElementsSystem;
+using ShowActions=Kingmaker.Designers.EventConditionActionSystem.Actions;
 class Verify {
     static int Main(string[] args) {
         AppDomain.CurrentDomain.AssemblyResolve += (sender,e) => {
@@ -246,7 +249,9 @@ class Verify {
         }
         Console.WriteLine("Boarding hooks, rotated and linear platforms, 24 placements and fallback passed.");
         VerifyRaisedMarkers(scenes);
-        VerifySpectators(scenes,code);
+        VerifySpectators(scenes);
+        settings.GetType().GetField("DebugLog").SetValue(settings,false);
+        VerifyPetVisibility(asm);
         foreach(int width in Enumerable.Range(1,6)) {
             var pts=((IEnumerable<Vector3>)scenes.GetMethod("Candidates",Flags).Invoke(null,new object[]{Vector3.zero,Vector3.forward,1.5f,width})).ToList();
             if(pts.Distinct().Count()!=width*4 || pts.Any(v=>v.z>=0) || Math.Abs(pts.Average(v=>v.x))>0.01) throw new Exception("Row geometry");
@@ -431,12 +436,68 @@ class Verify {
             diff.Invoke(null,new object[]{visible,group,group.Length-11})!=null) throw new Exception("Invalid portrait layout");
         Console.WriteLine("PC portrait targets, repeated swaps, sibling order and two-way paging for 13-48 units passed.");
     }
-    static void VerifySpectators(Type scenes,Assembly code) {
-        var action=code.GetType("Kingmaker.Designers.EventConditionActionSystem.Actions.PlayCutscene");
-        var run=AccessTools.DeclaredMethod(action,"RunAction");
-        if(run.ReturnType!=typeof(void) || run.IsStatic ||
-           scenes.GetMethod("Seat",Flags).GetParameters().Single().ParameterType!=action)
-            throw new Exception("Show seating hook");
+    static void VerifyPetVisibility(Assembly asm) {
+        var type=asm.GetType("ExpandedRetinue.Lacerax+PetVisibility",true);
+        var handler=Activator.CreateInstance(type);
+        var hold=AccessTools.DeclaredMethod(type,"Hold");
+        int count=1; // One independent hide already in effect.
+        var args=new object[]{new object(),(Func<int>)(()=>count),(Action)(()=>count++),(Action)(()=>count--)};
+        var target=new Kingmaker.DialogSystem.Blueprints.BlueprintDialog{AssetGuid="7a1334b6b26743519fcf57af36e6ff88"};
+        var other=new Kingmaker.DialogSystem.Blueprints.BlueprintDialog{AssetGuid="other"};
+        void Call(string method,params object[] values) => AccessTools.DeclaredMethod(type,method).Invoke(handler,values);
+
+        foreach(var path in new[]{"finish","interrupt","unload","combat","replace"}) {
+            hold.Invoke(handler,args);
+            hold.Invoke(handler,args);
+            Call("HandleDialogFinished",other,true);
+            if(count!=2) throw new Exception("Lacerax duplicate hold or unrelated release");
+            if(path=="unload") Call("OnAreaBeginUnloading");
+            else if(path=="combat") Call("HandleTurnBasedModeSwitched",true);
+            else if(path=="replace") Call("HandleDialogStarted",other);
+            else Call("HandleDialogFinished",target,path=="finish");
+            if(count!=1) throw new Exception("Pet visibility cleanup: "+path);
+            Call("OnAreaBeginUnloading");
+            if(count!=1) throw new Exception("Double release");
+        }
+
+        Console.WriteLine("Lacerax pet visibility, overlapping holds, interruption, unload and combat cleanup passed.");
+    }
+
+    sealed class AnimationSpy : ShowActions.PlayCutscene {
+        public int Calls;
+        protected override void RunAction() { Calls++; }
+    }
+    static void VerifySpectators(Type scenes) {
+        if(scenes.GetMethod("Seat",Flags)!=null) throw new Exception("Global seat hook remains");
+        var show=scenes.Assembly.GetType("ExpandedRetinue.Lacerax",true);
+        var command=new CommandAction{AssetGuid="56c23fb8dd324b7f9932ad2dd5dd29b7"};
+        bool Wrap() => (bool)show.GetMethod("Wrap",Flags).Invoke(null,new object[]{command});
+        ActionList ListOf(params GameAction[] a) => new ActionList{Actions=a};
+        var chair=new AnimationSpy{name="$PlayCutscene$54579b2d-bd82-4ae3-9bd0-d5fb8db12c3b"};
+        var special=new AnimationSpy{name="changed"};
+        var other=new AnimationSpy{name="unrelated"};
+        var branch=new ShowActions.Conditional{name="$Conditional$3d778ce699a746389259a9d549eeb3fb",
+            IfTrue=ListOf(other,chair),IfFalse=ListOf(special)};
+        var loop=new ShowActions.PartyUnits{name="$PartyUnits$1e4c4868f85b4acd81eb1fde7dd514bd",Actions=ListOf(branch)};
+        command.Action=ListOf(loop);
+        foreach(var a in new GameAction[]{loop,branch,other,chair,special}) command.AddToElementsList(a,-1);
+        if(Wrap() || branch.IfTrue.Actions[1]!=chair || command.ElementsArray.Count!=5)
+            throw new Exception("Changed seating branch must be left intact");
+        special.name="$PlayCutscene$4e654ff2-944f-41ef-a8bb-0fe0ab0d403d";
+        if(!Wrap() || !Wrap() || command.ElementsArray.Count!=7 || branch.IfTrue.Actions[0]!=other)
+            throw new Exception("Lacerax repeat or sibling handling");
+        foreach(var list in new[]{branch.IfTrue,branch.IfFalse}) {
+            var wrapper=list.Actions.Last();
+            if(wrapper.Owner!=command || chair.Owner!=command || special.Owner!=command)
+                throw new Exception("Lacerax action owner");
+            wrapper.Run(list); // No playback context: use the original.
+            var play=wrapper.GetType().GetMethod("PlayOriginal",BindingFlags.Instance|BindingFlags.NonPublic);
+            play.Invoke(wrapper,new object[]{true,false});
+            play.Invoke(wrapper,new object[]{false,true});
+            play.Invoke(wrapper,new object[]{true,true});
+        }
+        if(chair.Calls!=1 || special.Calls!=2 || other.Calls!=0) throw new Exception("Spectator routing");
+        Console.WriteLine("Lacerax fallback, repeat injection, ownership, unrelated actions, pet suppression and Eogunn routing passed.");
         var anchor=new Vector3(-45.742f,81,23.604f);
         var center=new Vector3(-45.225f,81.023f,23.625f);
         var points=((IEnumerable<Vector3>)scenes.GetMethod("SpectatorPoints",Flags)
@@ -462,7 +523,7 @@ class Verify {
             if((bool)fits.Invoke(null,new object[]{slots,anchor,center.y,p,tile})) slots.Add(tile);
         }
         if(slots.Count!=12) throw new Exception("Lacerax occupied layout: "+slots.Count);
-        Console.WriteLine("Lacerax seating hook, ten primary positions and 12 usable tiles with saved NPCs passed.");
+        Console.WriteLine("Lacerax ten primary positions and 12 usable tiles with saved NPCs passed.");
     }
 
     static void VerifyRaisedMarkers(Type scenes) {

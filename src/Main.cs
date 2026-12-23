@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.3.24.0")]
+[assembly: AssemblyVersion("0.3.26.0")]
 
 namespace ExpandedRetinue
 {
@@ -65,6 +65,11 @@ namespace ExpandedRetinue
             var sh = new Harmony("expandedretinue.scenes");
             try { Scenes.Install(sh); scenes = true; entry.Logger.Log("Movement and teleport patches loaded."); }
             catch(Exception e) { entry.Logger.Error("Cutscene support unavailable. " + e); sh.UnpatchAll(sh.Id); }
+            if(scenes)
+            {
+                try { Lacerax.Listen(); }
+                catch(Exception e) { entry.Logger.Error("Lacerax pet visibility unavailable. "+e); }
+            }
             var fh = new Harmony("expandedretinue.formations");
             try { Formations.Install(fh); formations=true; entry.Logger.Log($"Formation support loaded for {Formations.Capacity} units including pets."); }
             catch(Exception e) { entry.Logger.Error("Formation support unavailable. " + e); fh.UnpatchAll(fh.Id); }

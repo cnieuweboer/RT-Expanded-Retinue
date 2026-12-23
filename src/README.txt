@@ -1,8 +1,18 @@
-EXPANDED RETINUE  0.3.24
+EXPANDED RETINUE  0.3.26
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.3.26
+
+Pets skip the chair animation and stay hidden during the dialogue
+before the Lacerax fight when cutscene positioning is enabled.
+
+NEW IN 0.3.25
+
+The Lacerax show now handles spectator animations within the scene.
+Removed the global animation action patch. No additional mods required.
 
 NEW IN 0.3.24
 

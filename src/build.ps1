@@ -11,7 +11,7 @@ $refs= 'mscorlib','System','System.Core','System.Xml','netstandard','UnityEngine
 $refs=$refs | ForEach-Object { $_.Replace("$managed\","") }
 Push-Location $managed
 try {
-dotnet $csc -nologo -noconfig -nostdlib -optimize+ -deterministic -target:library "-out:$out\ExpandedRetinue.dll" @refs "-r:$UMM\UnityModManager.dll" "$PSScriptRoot\Main.cs" "$PSScriptRoot\Scenes.cs" "$PSScriptRoot\Formations.cs" "$PSScriptRoot\Combat.cs" "$PSScriptRoot\BirdTraversal.cs" "$PSScriptRoot\Ascent.cs" "$PSScriptRoot\Recruitment.cs" "$PSScriptRoot\Portraits.cs"
+dotnet $csc -nologo -noconfig -nostdlib -optimize+ -deterministic -target:library "-out:$out\ExpandedRetinue.dll" @refs "-r:$UMM\UnityModManager.dll" "$PSScriptRoot\Main.cs" "$PSScriptRoot\Scenes.cs" "$PSScriptRoot\Lacerax.cs" "$PSScriptRoot\Formations.cs" "$PSScriptRoot\Combat.cs" "$PSScriptRoot\BirdTraversal.cs" "$PSScriptRoot\Ascent.cs" "$PSScriptRoot\Recruitment.cs" "$PSScriptRoot\Portraits.cs"
 } finally { Pop-Location }
 if ($LASTEXITCODE) {throw 'Compilation failed'}
 Copy-Item "$PSScriptRoot\Info.json","$PSScriptRoot\README.md","$PSScriptRoot\README.txt" -Destination $out

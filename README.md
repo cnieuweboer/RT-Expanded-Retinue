@@ -8,7 +8,7 @@ Party limits above 16 are experimental. Formations support up to 48 units includ
 
 ## Build and test
 
-Version 0.3.24 targets Rogue Trader 1.7.2.2442. Install a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
+Version 0.3.26 was tested on Rogue Trader 1.7.2.2549. Install a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
 
 ```powershell
 $game = 'D:\Games\Warhammer 40,000 Rogue Trader'

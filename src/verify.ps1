@@ -7,14 +7,14 @@ $csc=Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
 $test=Join-Path $PSScriptRoot '..\test'
 $pkg=Join-Path $PSScriptRoot '..\package\ExpandedRetinue'
 New-Item -ItemType Directory -Force $test | Out-Null
-# Only the ModSettings base type and ModEntry signature are needed outside Unity.
+# Stub the settings and logging API for tests outside Unity.
 # Never put this stub in the game or in the distribution package.
-'namespace UnityModManagerNet { public class UnityModManager { public class ModEntry {} public class ModSettings { public virtual void Save(ModEntry entry){} } } }' | Set-Content "$test\Stub.cs"
+'namespace UnityModManagerNet { public class UnityModManager { public class ModEntry { public class ModLogger { public void Log(string text){} public void Error(string text){} } public ModLogger Logger=new ModLogger(); } public class ModSettings { public virtual void Save(ModEntry entry){} } } }' | Set-Content "$test\Stub.cs"
 Push-Location $managed
 try {
     dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -target:library "-out:$test\UnityModManager.dll" "$test\Stub.cs"
     if($LASTEXITCODE) {throw 'Test stub compilation failed'}
-    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll -r:netstandard.dll -r:0Harmony.dll -r:UnityEngine.CoreModule.dll "-out:$test\Verify.exe" "$PSScriptRoot\Verify.cs"
+    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll -r:netstandard.dll -r:0Harmony.dll -r:Code.dll -r:Kingmaker.Blueprints.Base.dll -r:RogueTrader.GameCore.dll -r:Owlcat.Runtime.Core.dll -r:StateHasher.dll -r:ContextData.dll -r:Kingmaker.PubSubSystem.Core.Interfaces.dll -r:UnityEngine.CoreModule.dll "-out:$test\Verify.exe" "$PSScriptRoot\Verify.cs"
     if($LASTEXITCODE) {throw 'Test compilation failed'}
 } finally {Pop-Location}
 & "$test\Verify.exe" $managed $test $pkg
