@@ -1,10 +1,10 @@
-# Expanded Retinue 0.3.27
+# Expanded Retinue 0.3.30
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.3.27 was tested on Rogue Trader 1.7.2.2549. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.3.30 was tested on Rogue Trader 1.7.2.2549. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -53,7 +53,7 @@ Start with 13 total units, including pets. Try both Auto and a custom preset. Mo
 
 ## Combat party
 
-In the cabin ambush where the Rogue Trader starts alone, **Always include quest-locked companions in combat** also applies to arriving reinforcements and their pets. The game still decides who arrives each round. If you disable this override, a round assigned to a reserve can pass without a visible arrival. The exception ends when you leave this encounter and never changes your saved combat roster.
+With special cutscene handling enabled, **Always include quest-locked companions in combat** also applies to arriving reinforcements and their pets in the cabin ambush. The game still decides who arrives each round. If either setting is disabled, a round assigned to a reserve can pass without a visible arrival. The exception ends when you leave this encounter and never changes your saved combat roster.
 
 This single-player feature is experimental and off by default. While exploring with the Rogue Trader, open Expanded Retinue in Unity Mod Manager. Turn on **Choose combat participants for this save**. Uncheck the companions who should sit out. Save the game to keep the selection. You can change it outside combat.
 
@@ -73,6 +73,19 @@ Returning companions who entered reserve with a persistent weapon pose can now s
 
 For the first test, keep a separate pre-combat save. Reserve one companion with a pet, keep another pet owner active if available, then enter an ordinary battle. Check deployment, initiative and occupied tiles. Verify the reserve pair disappears from the top bar and the active pair stays visible. Check portrait hotkeys and scrolling, especially when 12 or fewer portraits remain. Save and reload during combat, finish the fight and check that all reserves and pets return in the original portrait order. With diagnostics on, compare the combat=True and combat=False portrait page entries. Repeat with the owners swapped. Check GameLogFull.txt for ExpandedRetinue messages. Scripted battles, passive party bonuses, area effects and mid-combat loading need live testing. If a quest needs a specific combatant, include them before triggering the scene.
 
+## Pet recovery
+
+**Special case handling and bugfixes for cutscenes** includes automatic Cyber-Mastiff recovery after the cabin ambush. It works independently of combat exclusions and the quest override. After the fight, allow the party to return in normal exploration. Automatic recovery checks returning companions and mercenaries, excluding the Rogue Trader. If you already finished the encounter or loaded a save made after combat, use manual recovery.
+
+Manual recovery checks all active party members, including the Rogue Trader, even with special cutscene handling off. It covers Cyber-Mastiffs, Cyber-Eagles, Psyber-Ravens, servo-skull swarms and servitors.
+
+1. Save separately. Use this during normal exploration on foot when pets should be following their owners. Avoid quests that deliberately hide pets.
+2. Before reloading or returning to the bridge, open Troubleshooting, enable **Show pet recovery button** and click **Restore missing pets**. The button hides after a click or when the settings close.
+3. Close the menu and let the game run for up to 15 seconds. Check the pets and portraits. Reopen settings for the result.
+4. For a bug report, copy `GameLogFull.txt` before restarting. Include the affected owner, pet, area and what happened immediately before the disappearance. Search for `[PetRecovery]`. These entries are written even with debug logging off.
+
+The button reactivates existing, absent pets set to follow their owners. It cannot recreate deleted pets or repair a missing model on a pet already in the game. It records those states to help diagnose the problem. A reactivation count confirms the game state only. Use one automatic cabin fix at a time.
+
 ## Playtest
 
 1. Launch the game and check that Expanded Retinue appears in Unity Mod Manager. Settings are available through the mod's options. The default cap is 12 characters including the Rogue Trader. Set the slider to 16 for a full retinue.
@@ -86,7 +99,9 @@ By default, the mod writes a newline-separated list of unit IDs under ExpandedRe
 
 ## Cutscenes and diagnostics
 
-In The Lure, extras walk to the sides and front of the party before the first blast door closes. If no suitable tile is available, they keep the game's original marker inside the room. This applies when cutscene positioning is enabled. Replay from before the walk to apply the change.
+**Special case handling and bugfixes for cutscenes** sits above Troubleshooting. It controls Lacerax spectator placement, seating and pet visibility, the first blast door in The Lure, and cabin reinforcements and Cyber-Mastiff recovery. It defaults to on and inherits the previous cabin fix setting when upgrading from 0.3.28.
+
+Turn it off before replaying to use ordinary placement and combat rules in all three encounters. If **Separate overlapping extras in cutscenes** remains on, its usual rows still apply. This can leave companions behind the blast door. Manual recovery remains available under Troubleshooting.
 
 The experimental fix handles the shared marker assignment routine for scripted movement and teleports. It leaves named assignments and the first six placements alone. Later ordinary party members reusing an occupied marker get a nearby unoccupied navigation tile when one is available. Height checks use the walkable ground beneath the marker. Nearby tiles must be within 0.85 meters of that elevation. If none qualifies they keep their original target. The setting can be switched off independently before replaying a scene. Formation moves, separate one-actor scripts, pets and bespoke staging may still overlap. A valid tile does not guarantee a good camera angle or an unobstructed path.
 

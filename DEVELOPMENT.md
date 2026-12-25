@@ -1,6 +1,6 @@
 # Expanded Retinue development
 
-Version 0.3.27 was tested on Rogue Trader PC 1.7.2.2549. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.3.30 was tested on Rogue Trader PC 1.7.2.2549. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
@@ -34,6 +34,22 @@ Pass `-UMM` to [build.ps1](src/build.ps1) for a custom loader directory. [verify
 
 **Inspected and replayed** [`Combat.cs`](src/Combat.cs). Keep pets with owners, protect RT, leave unrelated story NPCs alone, restore automatically. Quest override defaults on. `RE_Unique_SoloStart` (`a202470659314ddaa19acbab848e675a`) treats scripted arrivals as required while applicable. Round 3 arrivals and ordinary exclusions in the next fight were observed. Test both override states. Janus exposed separate stuck weapon poses and invisible blockers. Check empty tiles, end-of-fight sheathing and unloading. CompanionAI's `CombatAPI.GetAllies()` is a possible integration point for IsIgnoredByCombat. No guarantee that external versions honor it.
 
+### Cyber-Mastiff recovery (0.3.28)
+
+The cabin etude `Unique_SoloStart` (`233b23134dd142dab6c93676ebfd254a`) hides AllDetachedUnits including pets. Its AmbushStage02 summon-pool trigger reattaches and unhides PartyCharacters, excluding pets. This can happen during combat. The eagle, raven and skull swarm idle exits use HideUnit with Unhide enabled. The mastiff exit (`33d3f432176b4104b5e8f217f9428b31`) stops the idle scene without that action. Avoid changing it globally because bridge unfollow and unrelated quest sequences share it.
+
+[Mastiffs.cs](src/Mastiffs.cs) adapts the Gameplay Tweaks recovery. Existing EnterTb and Tick hooks arm it only for the cabin, including a mid-fight load. UMM OnUpdate waits for exploration and reserve cleanup. Scan for 20 seconds, then allow up to five more seconds only for pending placements and checks. Unload or session replacement clears the work. The automatic path requires an explicitly disabled, absent following mastiff and skips the Rogue Trader. Manual recovery includes the trader and accepts absent dogs even if the owner's flag is unset or stale. Never create replacements. Wait for the agent before PlacePet, refresh the roster once per batch and verify after 0.75 seconds.
+
+[MastiffTests.cs](src/MastiffTests.cs) uses offline doubles. Replay with one automatic fix enabled, both quest override states, a late arrival and a mid-combat reload. For a post-combat save test the temporary reveal toggle, an already active dog and a missing dog. Confirm both the model and portrait in game. A successful state check alone cannot verify rendering.
+
+### Manual pet recovery (0.3.30)
+
+**Observed in game** Automatic recovery in 0.3.28 restored Glaito after the cabin ambush. In a separate 0.3.30 manual test, Glaito was still paired and following but disabled, absent and missing from the roster. The button restored him beside Solomorne, and the roster grew from 16 to 17 with zero portrait mismatches. The eagle, raven and servo-skull swarm were already active and remained unchanged. Both birds were roughly 20 m from their owners. Distance alone is insufficient evidence of a missing pet. Idle flight is a possible explanation.
+
+The manual path in `Mastiffs.cs` uses UnitPartPetOwner for all five PetType values on 1.7.2.2549. Keep the Mastiff filter on automatic cabin runs. The manual path snapshots the whole party before activation, checks existing follower identity and excludes active, hidden, idle, detached, dead or scripted pairs. No clearing counted flags, creating entities or forcibly starting follow. PlacePet can return without a free node. Compare distance, roster membership and view flags with the player's report before claiming visual success.
+
+Search GameLogFull.txt for `[PetRecovery]`. Correlate owner and pet IDs with earlier scene, idle, area and reserve transitions. A snapshot identifies current state but cannot reconstruct an unlogged change. Request logs before the next game launch. Verify on a healthy party first, then test an absent pet and a view-only disappearance separately. Offline tests simulate all five pet types and verify that the automatic cabin path still ignores an absent eagle.
+
 ### Ladders and stairs
 
 **Inspected** [`BirdTraversal.cs`](src/BirdTraversal.cs) caps raven/eagle entry and exit at 0.75 s each. Uphill normalization is configurable, downhill bird timing is independent. [`Ascent.cs`](src/Ascent.cs) replaced fixed subtraction with a maximum uphill wait, default 1 s, 0.20–2.00 in 0.05 s steps or Off. Native general downhill spacing remains. **Observed** short and long ladder tests included 0.4 and 0.2 s. A lower-platform target explained one late raven. No proof this fixes intermittent mastiff stalls.
@@ -41,6 +57,12 @@ Pass `-UMM` to [build.ps1](src/build.ps1) for a custom loader directory. [verify
 ### Cutscene placement
 
 **Inspected** [`Scenes.cs`](src/Scenes.cs). Follow both delegates in `CommandTranslocateParty.Distribute`, named actors and recycled positions, plus CommandMoveParty and translocation callbacks. Preserve authored non-overlaps. Platform markers in the same or following step and ForgeWorld PartyLiftUp/PartyLiftDown use interpolation among first-six targets, with scripted fallback. Raised Survivor Camp markers require floor-aware checks. Test both elevator directions and skipping. A requested target does not prove the actor walked there.
+
+### Special cutscene toggle (0.3.29)
+
+The shared setting uses the old XML key CabinAmbushFix to preserve opt-outs. Gate scene recognition before placement. With SpecialCutscenes off, both the Lacerax translocation and The Lure walk must reach the ordinary Position logic, including rear rows. Never force scripted markers just because the user opted out. Platform handling remains part of general positioning. Cached Lacerax wrappers must forward once, and disabling releases owned pet holds and clears playback state.
+
+In the cabin, disabling removes both the extra required-reinforcement rule and automatic mastiff recovery. Normal quest locks and manual recovery remain independent. Test all four setting combinations, including disabling after a Lacerax replay without restarting.
 
 ### The Lure first blast door (0.3.27)
 

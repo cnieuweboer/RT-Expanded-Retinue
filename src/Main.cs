@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.3.27.0")]
+[assembly: AssemblyVersion("0.3.30.0")]
 
 namespace ExpandedRetinue
 {
@@ -23,6 +23,9 @@ namespace ExpandedRetinue
         public int AscentLimitSteps = 20;
         public float Spacing = 1.5f;
         public bool Expand = true, Remember = true, Persist = true, Position = true, DebugLog = true;
+        // Keep 0.3.28's opt-out across upgrades.
+        [System.Xml.Serialization.XmlElement("CabinAmbushFix")]
+        public bool SpecialCutscenes = true;
         public bool RecoveryLog = true, NormalizeBirdAscent = true;
         public override void Save(Entry e) => Save(this,e);
     }
@@ -82,6 +85,9 @@ namespace ExpandedRetinue
             Portraits.Install();
             Recruitment.Install();
             Combat.Install();
+            Mastiffs.Reset();
+            entry.OnUpdate = Mastiffs.Update;
+            entry.OnHideGUI = e => Mastiffs.HideRestore();
             entry.OnGUI = Draw;
             entry.OnSaveGUI = e => S.Save(e);
             return true;
@@ -121,9 +127,22 @@ namespace ExpandedRetinue
             }
             if(!Recruitment.Ready) GUILayout.Label("Recruitment limit patches unavailable. See GameLogFull.txt.");
             GUILayout.Label("Roster and cutscene settings apply at the next picker or scene.");
+            bool special=GUILayout.Toggle(S.SpecialCutscenes,"Special case handling and bugfixes for cutscenes");
+            if(special!=S.SpecialCutscenes)
+            {
+                S.SpecialCutscenes=special;
+                if(!special)
+                {
+                    Mastiffs.Disarm();
+                    Lacerax.Disable();
+                }
+                S.Save(e);
+            }
             GUILayout.Space(12);
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label("Troubleshooting");
+            Mastiffs.DrawRecovery(e);
+            GUILayout.Space(10);
             S.DebugLog = GUILayout.Toggle(S.DebugLog,"Log roster, portraits, recruitment and cutscene diagnostics to GameLogFull.txt");
             if(S.DebugLog && Recruitment.RecoveryReady)
                 S.RecoveryLog = GUILayout.Toggle(S.RecoveryLog,"Log Act 3 companion recovery states (contains spoilers)");

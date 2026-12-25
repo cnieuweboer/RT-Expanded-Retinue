@@ -26,7 +26,7 @@ namespace ExpandedRetinue
         const string BranchId="$Conditional$3d778ce699a746389259a9d549eeb3fb";
         const string Chair="$PlayCutscene$54579b2d-bd82-4ae3-9bd0-d5fb8db12c3b";
         const string Eogunn="$PlayCutscene$4e654ff2-944f-41ef-a8bb-0fe0ab0d403d";
-        static readonly ConditionalWeakTable<CutscenePlayerData,Lacerax> Shows =
+        static ConditionalWeakTable<CutscenePlayerData,Lacerax> Shows =
             new ConditionalWeakTable<CutscenePlayerData,Lacerax>();
         internal readonly Dictionary<string,float> Standing = new Dictionary<string,float>();
         internal Transform Anchor;
@@ -56,7 +56,7 @@ namespace ExpandedRetinue
 
             public void HandleDialogStarted(BlueprintDialog dialog)
             {
-                if(dialog?.AssetGuid!=Dialogue || !Main.S.Position)
+                if(dialog?.AssetGuid!=Dialogue || !Main.S.SpecialCutscenes)
                 {
                     Release("dialogue changed");
                     return;
@@ -96,7 +96,7 @@ namespace ExpandedRetinue
             {
                 if(active) Release("combat started");
             }
-            void Release(string reason)
+            internal void Release(string reason)
             {
                 if(held.Count==0) return;
                 var releases=held.Values.ToArray();
@@ -110,16 +110,22 @@ namespace ExpandedRetinue
             }
         }
 
+        static readonly PetVisibility visibility=new PetVisibility();
         static IDisposable subscription;
+        internal static void Disable()
+        {
+            Shows=new ConditionalWeakTable<CutscenePlayerData,Lacerax>();
+            visibility.Release("special handling disabled");
+        }
         internal static void Listen()
         {
-            if(subscription==null) subscription=EventBus.Subscribe(new PetVisibility());
+            if(subscription==null) subscription=EventBus.Subscribe(visibility);
         }
 
         internal static Lacerax Prepare(CutscenePlayerData player)
         {
             Shows.Remove(player);
-            if(!Main.S.Position) return null;
+            if(!Main.S.SpecialCutscenes) return null;
             try
             {
                 var anchor=new EntityReference {
@@ -204,6 +210,8 @@ namespace ExpandedRetinue
             public override string GetCaption() => Original.GetCaption();
             protected override void RunAction()
             {
+                // The cached blueprint may already have been wrapped on a previous play.
+                if(!Main.S.SpecialCutscenes) { Original.Run(Parent); return; }
                 bool moved=false,pet=false;
                 try
                 {

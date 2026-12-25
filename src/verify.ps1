@@ -16,6 +16,10 @@ try {
     if($LASTEXITCODE) {throw 'Test stub compilation failed'}
     dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll -r:netstandard.dll -r:0Harmony.dll -r:Code.dll -r:Kingmaker.Blueprints.Base.dll -r:RogueTrader.GameCore.dll -r:Owlcat.Runtime.Core.dll -r:StateHasher.dll -r:ContextData.dll -r:Kingmaker.PubSubSystem.Core.Interfaces.dll -r:UnityEngine.CoreModule.dll "-out:$test\Verify.exe" "$PSScriptRoot\Verify.cs"
     if($LASTEXITCODE) {throw 'Test compilation failed'}
+    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll "-out:$test\MastiffTests.exe" "$PSScriptRoot\Mastiffs.cs" "$PSScriptRoot\MastiffTests.cs"
+    if($LASTEXITCODE) {throw 'Mastiff test compilation failed'}
 } finally {Pop-Location}
+& "$test\MastiffTests.exe"
+if($LASTEXITCODE) {throw 'Mastiff tests failed'}
 & "$test\Verify.exe" $managed $test $pkg
 if($LASTEXITCODE) {throw 'Verification failed'}

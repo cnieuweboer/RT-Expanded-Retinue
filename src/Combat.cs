@@ -124,7 +124,7 @@ namespace ExpandedRetinue
         // Check the live area on each query, including after a mid-fight load.
         // Never add these temporary reinforcements to the saved picker list.
         internal static bool ScriptedReinforcements(string areaId) =>
-            string.Equals(areaId,"a202470659314ddaa19acbab848e675a",StringComparison.OrdinalIgnoreCase);
+            Main.S.SpecialCutscenes && string.Equals(areaId,"a202470659314ddaa19acbab848e675a",StringComparison.OrdinalIgnoreCase);
         static bool Required(Player p,BaseUnitEntity owner)
         {
             if(ScriptedReinforcements(Game.Instance?.CurrentlyLoadedArea?.AssetGuid)) return true;
@@ -314,9 +314,13 @@ namespace ExpandedRetinue
                 if(changed && !unloading) Portraits.ReservesChanged();
             }
         }
-        static void Enter() => Sync(true);
+        static void Enter()
+        {
+            Sync(true);
+            Mastiffs.ObserveCombat(Game.Instance);
+        }
         static void Exit() => Sync(false);
-        static void Unload() { unloading=true; Portraits.CancelRefresh(); Sync(false); }
+        static void Unload() { unloading=true; Mastiffs.Reset(); Portraits.CancelRefresh(); Sync(false); }
         static void Loaded()
         {
             unloading=false;
@@ -332,6 +336,7 @@ namespace ExpandedRetinue
         {
             if(!ready || unloading || busy) return;
             if(__instance.TurnBasedModeActive || held.Count!=0) Sync(__instance.TurnBasedModeActive);
+            if(__instance.TurnBasedModeActive) Mastiffs.ObserveCombat(Game.Instance);
             Portraits.RefreshIfNeeded();
         }
 

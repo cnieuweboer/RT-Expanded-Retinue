@@ -59,20 +59,19 @@ namespace ExpandedRetinue
             lift=null;
             arena=null;
             keepScripted=false;
-            // FW_HideAndSeek_Show_Start, initial party translocation only.
-            if(__instance is CommandTranslocateParty && __instance.AssetGuid=="b3e17d13cabb47c08d68402ca71c0a28" &&
-               __0?.Cutscene?.AssetGuid=="b0dce4ccd81b49f49807875fc3ac7fa0")
+            // Opting out must fall through to ordinary handling, including generic rows.
+            if(__instance is CommandTranslocateParty && IsShow(__0?.Cutscene?.AssetGuid,__instance.AssetGuid))
             {
                 arena=Lacerax.Prepare(__0);
                 keepScripted=arena==null;
                 return;
             }
-            if(!Main.S.Position || __0==null) return;
-            if(__instance is CommandMoveParty && IsFirstDoor(__0.Cutscene?.AssetGuid,__instance.AssetGuid))
+            if(__instance is CommandMoveParty && IsFirstDoor(__0?.Cutscene?.AssetGuid,__instance.AssetGuid))
             {
                 firstDoor=true;
                 return;
             }
+            if(!Main.S.Position || __0==null) return;
             try
             {
                 var name=__0.Cutscene?.Name;
@@ -85,10 +84,12 @@ namespace ExpandedRetinue
             catch(Exception e) { Main.Trace("Platform detection failed: "+e.Message); }
         }
         static void Leave(Context __state) { lift=__state.Lift; arena=__state.Arena; keepScripted=__state.KeepScripted; firstDoor=__state.FirstDoor; }
+        internal static bool UsePlacement(bool special,bool scripted) =>
+            !scripted && (special || Main.S.Position);
         static void Begin(out Batch __state)
         {
             __state=current;
-            current=Main.S.Position && !keepScripted ? new Batch() : null;
+            current=UsePlacement(firstDoor || arena!=null,keepScripted) ? new Batch() : null;
         }
         static void End(Batch __state)
         {
@@ -278,8 +279,11 @@ namespace ExpandedRetinue
             return true;
         }
 
+        internal static bool IsShow(string scene,string command) =>
+            Main.S.SpecialCutscenes && scene=="b0dce4ccd81b49f49807875fc3ac7fa0" && command=="b3e17d13cabb47c08d68402ca71c0a28";
+
         internal static bool IsFirstDoor(string scene,string command) =>
-            scene=="ee459c96db5f43018da96730b6f3775d" && command=="30df61a5209e476485e7eda4d805294f";
+            Main.S.SpecialCutscenes && scene=="ee459c96db5f43018da96730b6f3775d" && command=="30df61a5209e476485e7eda4d805294f";
 
         // Lair4_Mechanics: FinalBlastDoor closes at Z 62.775 immediately after the walk.
         // Flank the two scripted columns, then extend into the room (negative Z).

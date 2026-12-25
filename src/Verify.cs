@@ -166,6 +166,23 @@ class Verify {
         var scripted=combat.GetMethod("ScriptedReinforcements",Flags);
         bool Reinforcement(string area) => (bool)scripted.Invoke(null,new object[]{area});
         const string soloStart="a202470659314ddaa19acbab848e675a";
+        var fixes=settings.GetType().GetField("SpecialCutscenes");
+        var position=settings.GetType().GetField("Position");
+        if(!(bool)fixes.GetValue(settings)) throw new Exception("Special cutscene default");
+        bool SceneCheck(string check,params object[] args) => (bool)scenes.GetMethod(check,Flags).Invoke(null,args);
+        foreach(bool special in new[]{false,true})
+        foreach(bool general in new[]{false,true}) {
+            fixes.SetValue(settings,special);
+            position.SetValue(settings,general);
+            bool door=SceneCheck("IsFirstDoor","ee459c96db5f43018da96730b6f3775d","30df61a5209e476485e7eda4d805294f");
+            bool show=SceneCheck("IsShow","b0dce4ccd81b49f49807875fc3ac7fa0","b3e17d13cabb47c08d68402ca71c0a28");
+            if(door!=special || show!=special || Reinforcement(soloStart)!=special ||
+               SceneCheck("UsePlacement",false,false)!=general ||
+               SceneCheck("UsePlacement",door,false)!=(general || special) ||
+               SceneCheck("UsePlacement",show,false)!=(general || special))
+                throw new Exception("Disabled scene fixes must follow ordinary placement");
+        }
+        Console.WriteLine("All four generic/special cutscene combinations and cabin scope passed.");
         if(Reinforcement(null) || Reinforcement("") || Reinforcement("RE_Unique_SoloStart") ||
            Reinforcement("d9eb98fec8164022bdf97168fd4fc891") || !Reinforcement(soloStart) ||
            !Reinforcement(soloStart.ToUpperInvariant())) throw new Exception("Solo encounter scope");
@@ -524,6 +541,13 @@ class Verify {
             play.Invoke(wrapper,new object[]{true,true});
         }
         if(chair.Calls!=1 || special.Calls!=2 || other.Calls!=0) throw new Exception("Spectator routing");
+        var settings=scenes.Assembly.GetType("ExpandedRetinue.Main").GetField("S",Flags).GetValue(null);
+        var fixes=settings.GetType().GetField("SpecialCutscenes");
+        fixes.SetValue(settings,false);
+        show.GetMethod("Disable",Flags).Invoke(null,null);
+        foreach(var list in new[]{branch.IfTrue,branch.IfFalse}) list.Actions.Last().Run(list);
+        if(chair.Calls!=2 || special.Calls!=3) throw new Exception("Disabled cached wrappers must forward once");
+        fixes.SetValue(settings,true);
         Console.WriteLine("Lacerax fallback, repeat injection, ownership, unrelated actions, pet suppression and Eogunn routing passed.");
         var anchor=new Vector3(-45.742f,81,23.604f);
         var center=new Vector3(-45.225f,81.023f,23.625f);

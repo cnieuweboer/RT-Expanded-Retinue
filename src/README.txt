@@ -1,8 +1,25 @@
-EXPANDED RETINUE  0.3.27
+EXPANDED RETINUE  0.3.30
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.3.30
+
+The Troubleshooting recovery button now checks all party pet types.
+It logs pet states and recovery decisions to GameLogFull.txt even when
+debug logging is off. Automatic recovery still covers cabin mastiffs only.
+
+NEW IN 0.3.29
+
+One toggle above Troubleshooting controls special handling for Lacerax,
+The Lure and the cabin ambush. Turning it off restores ordinary mod
+behavior in those encounters. Manual recovery remains available.
+
+NEW IN 0.3.28
+
+Restore missing Cyber-Mastiffs when companions return after the cabin
+ambush. For existing saves, reveal the recovery button in Troubleshooting.
 
 NEW IN 0.3.27
 
