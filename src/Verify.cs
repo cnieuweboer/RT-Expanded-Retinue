@@ -225,6 +225,7 @@ class Verify {
             if(name=="CommandTranslocateParty") Check(scenes,"Distribution",AccessTools.Method(command,"Distribute"),1);
             Check(scenes,"Position",(MethodInfo)scenes.GetMethod("Callback",Flags).Invoke(null,new object[]{command}),1);
         }
+        VerifyFirstDoor(scenes);
         var compact=scenes.GetMethod("Compact",Flags);
         foreach(bool line in new[]{false,true}) {
             var slots=Enumerable.Range(0,6).Select(i=>{
@@ -287,6 +288,32 @@ class Verify {
         Check(f,"KeepOffsets",AccessTools.DeclaredMethod(view,"SetupPosition"),2);
         Console.WriteLine("48-slot custom formations, saved edits, Auto wrapping and panel fit passed.");
     }
+    static void VerifyFirstDoor(Type scenes) {
+        const string scene="ee459c96db5f43018da96730b6f3775d", walk="30df61a5209e476485e7eda4d805294f";
+        var match=scenes.GetMethod("IsFirstDoor",Flags);
+        bool Matches(string a,string b) => (bool)match.Invoke(null,new object[]{a,b});
+        if(!Matches(scene,walk) || Matches(scene,"other") || Matches(null,walk))
+            throw new Exception("Door scope");
+        var inside=scenes.GetMethod("InsideDoor",Flags);
+        bool Allowed(Vector3 v) => (bool)inside.Invoke(null,new object[]{v});
+        foreach(float z in new[]{62.775f,64.125f,65.475f,66.825f})
+            if(Allowed(new Vector3(65.475f,7.52f,z))) throw new Exception("Unsafe door tile");
+        var slots=new List<Vector3>();
+        foreach(float z in new[]{58.725f,60.075f,61.425f})
+            foreach(float x in new[]{65.475f,64.125f}) slots.Add(new Vector3(x,7.425f,z));
+        if(!slots.All(Allowed)) throw new Exception("Door marker rejected");
+        var anchor=new Vector3(64.8f,7.52f,58.725f);
+        var fits=scenes.GetMethod("FitsGround",Flags);
+        foreach(var point in (IEnumerable<Vector3>)scenes.GetMethod("DoorPoints",Flags).Invoke(null,new object[]{anchor.y})) {
+            if(!Allowed(point) || point.z>61.43f ||
+               !(bool)fits.Invoke(null,new object[]{slots,anchor,anchor.y,point,point}))
+                throw new Exception("Invalid or overlapping door candidate "+point);
+            slots.Add(point);
+        }
+        if(slots.Count<24) throw new Exception("Too few door candidates");
+        Console.WriteLine("TheLure_FirstDoorClose scope, threshold and "+(slots.Count-6)+" distinct candidate positions passed.");
+    }
+
     static void VerifyPortraits(Type patch,Assembly code) {
         var restore=(Func<string,List<string>,List<string>>)patch.GetMethod("Restore",Flags)
             .CreateDelegate(typeof(Func<string,List<string>,List<string>>));

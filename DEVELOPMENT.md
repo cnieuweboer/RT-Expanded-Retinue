@@ -1,6 +1,6 @@
 # Expanded Retinue development
 
-[Version 0.3.26](https://github.com/cnieuweboer/RT-Expanded-Retinue/tree/2741d05fc82d24bd3cc36635c103f9f24aac9b3b/src) was tested on Rogue Trader PC 1.7.2.2549. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.3.27 was tested on Rogue Trader PC 1.7.2.2549. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
@@ -41,6 +41,16 @@ Pass `-UMM` to [build.ps1](src/build.ps1) for a custom loader directory. [verify
 ### Cutscene placement
 
 **Inspected** [`Scenes.cs`](src/Scenes.cs). Follow both delegates in `CommandTranslocateParty.Distribute`, named actors and recycled positions, plus CommandMoveParty and translocation callbacks. Preserve authored non-overlaps. Platform markers in the same or following step and ForgeWorld PartyLiftUp/PartyLiftDown use interpolation among first-six targets, with scripted fallback. Raised Survivor Camp markers require floor-aware checks. Test both elevator directions and skipping. A requested target does not prove the actor walked there.
+
+### The Lure first blast door (0.3.27)
+
+**Inspected** In `TheLure_FirstDoorClose` (`ee459c96db5f43018da96730b6f3775d`), the same track runs `CommandMoveParty` (`30df61a5209e476485e7eda4d805294f`) then `SwitchDoor` via command `704ddf63c9ba4e03b9a1b13161e00ec6`. In `lair4_mechanics.scenes`, the six AmbushDoorClose markers span Z 58.725–61.427. FinalBlastDoor (`044c91af-b674-4483-879e-2e3dcc5e49e4`) is at Z 62.775. Walkability while the door is open cannot tell which side remains accessible.
+
+**Observed on 0.3.26** After a mastiff idle interruption, the resumed walk assigned six of seven extras to Z 62.78–66.83. Check the last batch on replay. The 0.3.27 rule matches both IDs, tries the flanks and then the room ahead, checks snapped coordinates and falls back to the original marker. Keep normal completion, followers and door timing native.
+
+**Observed on 0.3.27** A 13-character replay included a pause for the raven and eagle. Both passes kept the six scripted targets and assigned all seven extras inside the room. The resumed walk placed extras at Z 56.03–57.38. The player confirmed everyone made it through. Skipping remains unverified.
+
+**Offline** `VerifyFirstDoor` checks scope, unsafe rows and 22 geometrically distinct candidates. Actual navigation and occupancy can reduce capacity. Replay normally and with skip from before the trigger. Compare `TheLure_FirstDoorClose targets:` with actual positions after closure, including pets and any reissued walk. Confirm the full team can move onward.
 
 ## Lacerax walkthrough
 

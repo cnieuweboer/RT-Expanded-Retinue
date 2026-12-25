@@ -1,10 +1,10 @@
-# Expanded Retinue 0.3.26
+# Expanded Retinue 0.3.27
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.3.26 was tested on Rogue Trader 1.7.2.2549. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.3.27 was tested on Rogue Trader 1.7.2.2549. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -85,6 +85,8 @@ The game assigns required characters first. The mod restores eligible optional c
 By default, the mod writes a newline-separated list of unit IDs under ExpandedRetinue.Roster.v1 in the game's existing per-save settings when a party is confirmed. No new game types are serialized. Turning off per-save memory keeps selections in memory and removes the stored preference on the next confirmation. Existing save files are untouched until the game saves.
 
 ## Cutscenes and diagnostics
+
+In The Lure, extras walk to the sides and front of the party before the first blast door closes. If no suitable tile is available, they keep the game's original marker inside the room. This applies when cutscene positioning is enabled. Replay from before the walk to apply the change.
 
 The experimental fix handles the shared marker assignment routine for scripted movement and teleports. It leaves named assignments and the first six placements alone. Later ordinary party members reusing an occupied marker get a nearby unoccupied navigation tile when one is available. Height checks use the walkable ground beneath the marker. Nearby tiles must be within 0.85 meters of that elevation. If none qualifies they keep their original target. The setting can be switched off independently before replaying a scene. Formation moves, separate one-actor scripts, pets and bespoke staging may still overlap. A valid tile does not guarantee a good camera angle or an unobstructed path.
 

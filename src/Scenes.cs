@@ -25,7 +25,8 @@ namespace ExpandedRetinue
         [ThreadStatic] static string lift;
         [ThreadStatic] static Lacerax arena;
         [ThreadStatic] static bool keepScripted;
-        struct Context { public string Lift; public Lacerax Arena; public bool KeepScripted; }
+        [ThreadStatic] static bool firstDoor;
+        struct Context { public string Lift; public Lacerax Arena; public bool KeepScripted, FirstDoor; }
         static HarmonyMethod Patch(string name) => new HarmonyMethod(typeof(Scenes),name);
         internal static MethodInfo Callback(Type type)
         {
@@ -53,7 +54,8 @@ namespace ExpandedRetinue
         // Check the boarding step, not every move in a scene that includes a ride.
         static void Enter(CommandBase __instance,CutscenePlayerData __0,out Context __state)
         {
-            __state=new Context { Lift=lift, Arena=arena, KeepScripted=keepScripted };
+            __state=new Context { Lift=lift, Arena=arena, KeepScripted=keepScripted, FirstDoor=firstDoor };
+            firstDoor=false;
             lift=null;
             arena=null;
             keepScripted=false;
@@ -66,6 +68,11 @@ namespace ExpandedRetinue
                 return;
             }
             if(!Main.S.Position || __0==null) return;
+            if(__instance is CommandMoveParty && IsFirstDoor(__0.Cutscene?.AssetGuid,__instance.AssetGuid))
+            {
+                firstDoor=true;
+                return;
+            }
             try
             {
                 var name=__0.Cutscene?.Name;
@@ -77,7 +84,7 @@ namespace ExpandedRetinue
             }
             catch(Exception e) { Main.Trace("Platform detection failed: "+e.Message); }
         }
-        static void Leave(Context __state) { lift=__state.Lift; arena=__state.Arena; keepScripted=__state.KeepScripted; }
+        static void Leave(Context __state) { lift=__state.Lift; arena=__state.Arena; keepScripted=__state.KeepScripted; firstDoor=__state.FirstDoor; }
         static void Begin(out Batch __state)
         {
             __state=current;
@@ -90,7 +97,8 @@ namespace ExpandedRetinue
             if(finished!=null && Main.S.DebugLog && finished.Slots.Count>6)
                 Main.Trace("Cutscene batch: "+finished.Slots.Count+" placements, "+
                     (finished.Slots.Count-finished.Originals.Count)+" adjusted."+
-                    (lift==null?"":" Platform "+lift+" targets: "+string.Join(", ",finished.Slots)));
+                    (firstDoor?" TheLure_FirstDoorClose targets: "+string.Join(", ",finished.Slots):
+                     lift==null?"":" Platform "+lift+" targets: "+string.Join(", ",finished.Slots)));
         }
         static void Generic() { if(current!=null) current.Generic=true; }
 
@@ -270,6 +278,25 @@ namespace ExpandedRetinue
             return true;
         }
 
+        internal static bool IsFirstDoor(string scene,string command) =>
+            scene=="ee459c96db5f43018da96730b6f3775d" && command=="30df61a5209e476485e7eda4d805294f";
+
+        // Lair4_Mechanics: FinalBlastDoor closes at Z 62.775 immediately after the walk.
+        // Flank the two scripted columns, then extend into the room (negative Z).
+        internal static IEnumerable<Vector3> DoorPoints(float floor)
+        {
+            for(int row=0;row<3;row++)
+                foreach(float x in new[]{62.775f,66.825f})
+                    yield return new Vector3(x,floor,58.725f+row*1.35f);
+            for(int row=1;row<=4;row++)
+                foreach(float x in new[]{64.125f,65.475f,62.775f,66.825f})
+                    yield return new Vector3(x,floor,58.725f-row*1.35f);
+        }
+
+        // Check the snapped node too. Never search behind the last authored row.
+        internal static bool InsideDoor(Vector3 pos) =>
+            pos.z<=61.45f && pos.z>=53.30f && Mathf.Abs(pos.x-64.8f)<=2.05f;
+
         static bool Find(Batch b,Vector3 forward,Vector3 original,out Vector3 result)
         {
             result=original;
@@ -283,12 +310,17 @@ namespace ExpandedRetinue
             for(int i=0;i<count;i++) centre+=b.Originals[i];
             centre/=count;
             if ((centre-original).sqrMagnitude>25f) centre=original;
-            foreach(var candidate in Candidates(centre,forward,spacing,width).Concat(Candidates(original,forward,1.35f,3)))
+            if(firstDoor && !InsideDoor(original)) return false;
+            var points=firstDoor ? DoorPoints(floor) :
+                Candidates(centre,forward,spacing,width).Concat(Candidates(original,forward,1.35f,3));
+            var anchor=firstDoor ? new Vector3(64.8f,floor,58.725f) : original;
+            foreach(var candidate in points)
             {
                 var node=GridAreaHelper.GetNearestNodeXZ(candidate);
                 if(node==null || !node.Walkable || node.GraphIndex!=start.GraphIndex || node.Area!=start.Area) continue;
                 var pos=node.Vector3Position;
-                if(!FitsGround(b.Slots,original,floor,candidate,pos) || node.ContainsUnit()) continue;
+                if(firstDoor && !InsideDoor(pos)) continue;
+                if(!FitsGround(b.Slots,anchor,floor,candidate,pos) || node.ContainsUnit()) continue;
                 result=pos;
                 return true;
             }
