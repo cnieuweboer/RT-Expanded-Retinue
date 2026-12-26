@@ -1,10 +1,10 @@
-# Expanded Retinue 0.3.30
+# Expanded Retinue 0.3.31
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.3.30 was tested on Rogue Trader 1.7.2.2549. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.3.31 was tested on Rogue Trader 1.7.2.2549. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 

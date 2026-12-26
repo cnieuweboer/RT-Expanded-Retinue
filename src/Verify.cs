@@ -141,6 +141,7 @@ class Verify {
            !PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(hold,"CheckReturnTile")).Any(i=>(i.operand as MethodInfo)?.Name=="SnapToGrid"))
             throw new Exception("Grid, blocker or return tile hook");
         Console.WriteLine("Reserve grid cache target, empty footprint, inactive bypass and return tile calls passed.");
+        VerifyReserveRefresh(asm,hold,combat);
         var sheathe=(Func<bool,bool,bool,bool,int,bool>)combat.GetMethod("ShouldSheathe",Flags)
             .CreateDelegate(typeof(Func<bool,bool,bool,bool,int,bool>));
         for(int mask=0;mask<16;mask++) for(int requests=0;requests<=3;requests++)
@@ -305,6 +306,32 @@ class Verify {
         Check(f,"KeepOffsets",AccessTools.DeclaredMethod(view,"SetupPosition"),2);
         Console.WriteLine("48-slot custom formations, saved edits, Auto wrapping and panel fit passed.");
     }
+    static void VerifyReserveRefresh(Assembly asm,Type hold,Type combat) {
+        var type=asm.GetType("ExpandedRetinue.Combat+ReserveRefresh",true);
+        var state=Activator.CreateInstance(type);
+        bool Test(string method,object arg) =>
+            (bool)AccessTools.DeclaredMethod(type,method).Invoke(state,new object[]{arg});
+        void Schedule(float fade) => AccessTools.DeclaredMethod(type,"Schedule").Invoke(state,new object[]{10f,fade});
+        var view=new object();
+        if(Test("Track",null) || !Test("Track",view)) throw new Exception("Missing or late reserve view");
+        Schedule(0.6f);
+        if(Test("Track",view) || Test("Request",10.7f) || !Test("Request",10.81f) ||
+           Test("Request",11f) || Test("Check",11f) || !Test("Check",11.2f) ||
+           Test("Check",13f) || Test("Request",15f)) throw new Exception("Reserve refresh timing");
+        if(!Test("Track",new object())) throw new Exception("Replacement reserve view");
+        Schedule(0f);
+        Test("Track",null);
+        if(Test("Request",11f) || Test("Check",12f)) throw new Exception("Released view refreshed");
+        Test("Track",view);
+        Schedule(0f);
+        if(Test("Request",10.1f) || !Test("Request",10.3f)) throw new Exception("No-fade delay");
+        var check=AccessTools.DeclaredMethod(hold,"CheckEquipment");
+        if(!PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(combat,"Sync")).Any(i=>i.Calls(check)) ||
+           !PatchProcessor.GetOriginalInstructions(check).Any(i=>(i.operand as MethodInfo)?.Name=="MarkRenderersAndCollidersAreUpdated"))
+            throw new Exception("Missing native reserve renderer refresh");
+        Console.WriteLine("Reserve renderer refresh delay, one-shot, replacement, cancellation and native hook passed.");
+    }
+
     static void VerifyFirstDoor(Type scenes) {
         const string scene="ee459c96db5f43018da96730b6f3775d", walk="30df61a5209e476485e7eda4d805294f";
         var match=scenes.GetMethod("IsFirstDoor",Flags);

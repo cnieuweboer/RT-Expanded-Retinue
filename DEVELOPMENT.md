@@ -1,6 +1,6 @@
 # Expanded Retinue development
 
-Version 0.3.30 was tested on Rogue Trader PC 1.7.2.2549. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.3.31 was tested on Rogue Trader PC 1.7.2.2549. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
@@ -33,6 +33,16 @@ Pass `-UMM` to [build.ps1](src/build.ps1) for a custom loader directory. [verify
 ### Combat exclusions
 
 **Inspected and replayed** [`Combat.cs`](src/Combat.cs). Keep pets with owners, protect RT, leave unrelated story NPCs alone, restore automatically. Quest override defaults on. `RE_Unique_SoloStart` (`a202470659314ddaa19acbab848e675a`) treats scripted arrivals as required while applicable. Round 3 arrivals and ordinary exclusions in the next fight were observed. Test both override states. Janus exposed separate stuck weapon poses and invisible blockers. Check empty tiles, end-of-fight sheathing and unloading. CompanionAI's `CombatAPI.GetAllies()` is a possible integration point for IsIgnoredByCombat. No guarantee that external versions honor it.
+
+### Reserve equipment refresh (0.3.31)
+
+**Reported** Heinrix's cloak and back equipment remained visible on his reserve tile after restarting and loading a mid-battle save. The reserve log and save confirmed the tile behind the Rogue Trader. An attachment error at area load alone does not establish the cause.
+
+**Inspected** On 1.7.2.2549, AbstractUnitEntityView.MarkRenderersAndCollidersAreUpdated schedules UpdateCachedRenderersAndColliders in DoLateUpdate. EntityViewBase reapplies hidden visibility. EntityFader.Force can enable renderers during a dissolve. Wait for the configured lifetime plus a short margin before requesting a refresh. Keep scheduling scoped to the current non-pet hold and view. Do not modify equipment preferences or take ownership of individual renderers.
+
+**Observed** On a mid-combat reload, Heinrix alone had two enabled renderers missing from the cache (CP_CloakNormalSquashed_M_HM and BP_FootfallWorker1). Both were disabled at the next check 287 ms later. The player confirmed both disappeared during combat and returned after combat. The logs confirmed all ten reserves returned. The trigger for the stale cache remains unknown.
+
+Test a mid-combat reload and a fresh encounter. With debug logging on compare `Reserve renderer refresh requested` and `after` for the same companion. Enabled child renderers missing from the cached list support the stale-cache hypothesis. Check actual visuals, tile occupancy and equipment return after combat. No enabled children does not rule out detached objects.
 
 ### Cyber-Mastiff recovery (0.3.28)
 

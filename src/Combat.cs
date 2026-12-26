@@ -184,6 +184,37 @@ namespace ExpandedRetinue
         internal static bool ShouldSheathe(bool enteredDrawn,bool stillDrawn,bool fighting,bool scripted,int requests)
             => enteredDrawn && stillDrawn && !fighting && !scripted && requests==1;
 
+        // A view can arrive after the hold (loading a combat save), or be replaced.
+        // Force() during a dissolve can enable renderers, so wait out the native fade.
+        internal sealed class ReserveRefresh
+        {
+            object target;
+            float due;
+            bool requested;
+            internal bool Track(object hiddenView)
+            {
+                if(ReferenceEquals(target,hiddenView)) return false;
+                target=hiddenView;
+                requested=false;
+                due=float.PositiveInfinity;
+                return target!=null;
+            }
+            internal void Schedule(float now,float fade) => due=now+Mathf.Max(0f,fade)+0.2f;
+            internal bool Request(float now)
+            {
+                if(target==null || requested || now<due) return false;
+                requested=true;
+                due=now+0.3f;
+                return true;
+            }
+            internal bool Check(float now)
+            {
+                if(!requested || now<due) return false;
+                due=float.PositiveInfinity;
+                return true;
+            }
+        }
+
         // Own exactly one reference to each transient feature. Never release a story script's hold.
         sealed class Hold
         {
@@ -193,6 +224,7 @@ namespace ExpandedRetinue
             int acquired;
             public bool GridSkipped;
             bool reportedBlocker;
+            readonly ReserveRefresh refresh=new ReserveRefresh();
             public Hold(BaseUnitEntity u)
             {
                 unit=u;
@@ -216,6 +248,37 @@ namespace ExpandedRetinue
                 if(reportedBlocker) return;
                 reportedBlocker=true;
                 Main.Trace($"Reserve grid: renewed blocker for {unit.CharacterName}, blocking after removal={blocker.IsBlocking}.");
+            }
+            public void CheckEquipment()
+            {
+                if(unit.IsDisposed || unit.IsPet) return;
+                var view=unit.View;
+                if(!unit.IsInGame || unit.IsInCombat || !unit.Features.Hidden.Value ||
+                   view==null || view.IsVisible || !view.gameObject.activeInHierarchy)
+                {
+                    refresh.Track(null);
+                    return;
+                }
+                float now=Time.unscaledTime;
+                if(refresh.Track(view))
+                {
+                    float fade=view.Fader!=null && !view.Fader.AnimationDisabled
+                        ? Game.Instance.BlueprintRoot.Prefabs.FogOfWarDissolveSettings.Lifetime : 0f;
+                    refresh.Schedule(now,fade);
+                }
+                if(refresh.Request(now))
+                {
+                    view.MarkRenderersAndCollidersAreUpdated();
+                    if(Main.S.DebugLog) TraceEquipment(view,"requested");
+                }
+                else if(refresh.Check(now) && Main.S.DebugLog) TraceEquipment(view,"after");
+            }
+            void TraceEquipment(Kingmaker.View.EntityViewBase view,string stage)
+            {
+                var active=view.GetComponentsInChildren<Renderer>()
+                    .Where(r=>r!=null && r.enabled && r.gameObject.activeInHierarchy).ToArray();
+                int uncached=active.Count(r=>!view.Renderers.Contains(r));
+                Main.Trace($"Reserve renderer refresh {stage} {unit.CharacterName}: enabled={active.Length}, uncached={uncached}, objects={string.Join(", ",active.Take(6).Select(r=>r.name))}");
             }
             public void CheckReturnTile()
             {
@@ -278,6 +341,8 @@ namespace ExpandedRetinue
                     else
                     {
                         try { pair.Value.CheckBlocker(); }
+                        catch(Exception e) { Warn(e); }
+                        try { pair.Value.CheckEquipment(); }
                         catch(Exception e) { Warn(e); }
                     }
                 foreach(var u in release)
