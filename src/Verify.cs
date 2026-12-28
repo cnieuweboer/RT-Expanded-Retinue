@@ -117,13 +117,18 @@ class Verify {
         foreach(var test in new[]{new {nav=false,room=8,want="b,n2,a"},new {nav=true,room=8,want="b,a"},
             new {nav=false,room=2,want="b,n2"},new {nav=false,room=0,want=""}}) {
             var result=(List<string>)match.Invoke(null,new object[]{new[]{"missing","pet","b","b","n2","n1","a"},pool,
-                (Func<string,string>)(x=>x),(Func<string,bool>)(x=>x!="pet"),(Func<string,bool>)(x=>x.StartsWith("n")),test.nav,test.room});
+                (Func<string,string>)(x=>x),(Func<string,bool>)(x=>x!="pet"),(Func<string,bool>)(x=>x.StartsWith("n")),test.nav,test.room,true});
             if(string.Join(",",result)!=test.want) throw new Exception("Roster mismatch");
         }
-        Console.WriteLine("Roster filtering and capacity passed.");
+        foreach(bool mandatoryNav in new[]{true,false}) {
+            var restored=(List<string>)match.Invoke(null,new object[]{new[]{"missing","pet","n2","n2","b","n1","a"},pool,
+                (Func<string,string>)(x=>x),(Func<string,bool>)(x=>x!="pet"),(Func<string,bool>)(x=>x.StartsWith("n")),mandatoryNav,3,false});
+            if(string.Join(",",restored)!="n2,b,n1") throw new Exception("Restored Navigator roster");
+        }
+        Console.WriteLine("Multiple restored Navigators, restricted defaults, roster filtering and capacity passed.");
         var all=Enumerable.Range(1,23).Select(n=>"u"+n).ToList();
         var selected=(List<string>)match.Invoke(null,new object[]{all.ToArray(),all,(Func<string,string>)(x=>x),
-            (Func<string,bool>)(x=>true),(Func<string,bool>)(x=>false),false,23});
+            (Func<string,bool>)(x=>true),(Func<string,bool>)(x=>false),false,23,false});
         if(!selected.SequenceEqual(all)) throw new Exception("24-character roster");
         var combat=asm.GetType("ExpandedRetinue.Combat");
         var grid=code.GetType("Kingmaker.Controllers.CustomGridNodeController",true);

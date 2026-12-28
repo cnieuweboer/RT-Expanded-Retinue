@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.3.31.0")]
+[assembly: AssemblyVersion("0.3.32.0")]
 
 namespace ExpandedRetinue
 {
@@ -210,6 +210,7 @@ namespace ExpandedRetinue
             catch(Exception e) { Mod.Logger.Error("Cannot remember party: " + e); }
         }
 
+        enum RosterSource { Confirmed, Previous, Default }
         static bool Navigator(Character c) => c.UnitRef.Entity is BaseUnitEntity u && UnitHelper.IsNavigatorCompanion(u);
         static List<Character> SelectOptional(List<Character> available,List<Character> mandatory,List<UnitReference> last)
         {
@@ -222,25 +223,33 @@ namespace ExpandedRetinue
                     ids = roster.Split(new[]{'\n'});
                 else Memory.TryGetValue(p,out ids);
                 int room = Math.Max(0,Limit()-mandatory.Count);
+                var source = RosterSource.Confirmed;
                 if (ids==null || ids.Length==0)
                 {
                     var previous = last != null && last.Count>0 ? last : p.PartyCharacters;
                     if (previous.Count<=1)
                     {
+                        source = RosterSource.Default;
                         ids = available.Select(c=>c.UnitRef.Id).ToArray();
                         room = Math.Max(0,6-mandatory.Count);
                     }
-                    else ids = previous.Select(r=>r.Id).ToArray();
+                    else
+                    {
+                        source = RosterSource.Previous;
+                        ids = previous.Select(r=>r.Id).ToArray();
+                    }
                 }
+                // Only a newly generated party needs the vanilla Navigator restriction.
+                bool defaults = source==RosterSource.Default;
                 var picked = Match(ids,available,c=>c.UnitRef.Id,
-                    c=>c.UnitRef.Entity is BaseUnitEntity u && !u.IsPet && !u.IsDead,Navigator,mandatory.Any(Navigator),room);
-                Trace($"Picker: {mandatory.Count} mandatory, {picked.Count} remembered optional, cap {Limit()}.");
+                    c=>c.UnitRef.Entity is BaseUnitEntity u && !u.IsPet && !u.IsDead,Navigator,defaults && mandatory.Any(Navigator),room,defaults);
+                Trace($"Picker: {mandatory.Count} mandatory, {picked.Count} optional, cap {Limit()}, source={source}.");
                 return picked;
             }
             catch(Exception e) { Mod.Logger.Error("Using default party order: " + e); return available; }
         }
         internal static List<T> Match<T>(string[] ids,List<T> available,Func<T,string> key,
-            Func<T,bool> eligible,Func<T,bool> navigator,bool nav,int room) where T:class
+            Func<T,bool> eligible,Func<T,bool> navigator,bool nav,int room,bool defaults) where T:class
         {
             var picked=new List<T>();
             foreach(var id in ids.Distinct())
@@ -248,7 +257,7 @@ namespace ExpandedRetinue
                 if(picked.Count>=room) break;
                 var c=available.FirstOrDefault(x=>key(x)==id);
                 if(c==null || !eligible(c)) continue;
-                if(navigator(c)) { if(nav) continue; nav=true; }
+                if(defaults && navigator(c)) { if(nav) continue; nav=true; }
                 picked.Add(c);
             }
             return picked;

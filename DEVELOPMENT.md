@@ -1,6 +1,6 @@
 # Expanded Retinue development
 
-Version 0.3.31 was tested on Rogue Trader PC 1.7.2.2549. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.3.32 passed offline tests against Rogue Trader PC 1.7.2.2549. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
@@ -23,6 +23,8 @@ Pass `-UMM` to [build.ps1](src/build.ps1) for a custom loader directory. [verify
 **Inspected** describes code or blueprint behavior. **Observed** describes specific playthroughs. Treat offline tests and user reports as separate evidence.
 
 ### Party, recruitment and formations
+
+**0.3.32** `SelectOptional` logs the roster source. Confirmed and Previous preserve multiple Navigators. Only Default (no remembered roster and at most one previous unit) limits optional Navigators, counting mandatory ones first. Playable X 1.2.1 bypassed manual admission with a hardcoded six when allowing multiple Navigators. Its 1.2.2 transpiler replaces only the Navigator check in `GroupChangerVM.CanMoveCharacterFromRemoteToParty`. Keep roster restoration independent of that mod. For live verification, confirm two Navigators, reopen the picker and check both remain selected across a reload.
 
 **Inspected** [`Main.cs`](src/Main.cs), [`Recruitment.cs`](src/Recruitment.cs) and [`Formations.cs`](src/Formations.cs). Party size includes RT, default 12, range 6–24. Over 16 experimental since 0.3.24. Formation capacity 48 including pets. No corresponding increase to pet numbering or guaranteed cinematic capacity. Test lowered limits, forced recruits and existing formation layouts. Picker overflow and space reservation changed. The separate guard above five mandatory recruits and Act 3 quest logic stayed native. Extra diagnostic entries cannot establish every rescue path.
 
