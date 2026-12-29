@@ -384,7 +384,7 @@ namespace ExpandedRetinue
             Mastiffs.ObserveCombat(Game.Instance);
         }
         static void Exit() => Sync(false);
-        static void Unload() { unloading=true; Mastiffs.Reset(); Portraits.CancelRefresh(); Sync(false); }
+        static void Unload() { unloading=true; Mastiffs.Reset(); Portraits.CancelRefresh(); Sync(false); Banters.AreaUnloading(); }
         static void Loaded()
         {
             unloading=false;

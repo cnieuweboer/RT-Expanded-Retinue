@@ -52,6 +52,7 @@ class Verify {
         if(!(bool)settings.GetType().GetField("NormalizeBirdAscent").GetValue(settings))
             throw new Exception("Bird ascent default");
         VerifyDiagnostics(main,settings);
+        VerifyBanters(asm,settings);
         IsolationTests.Run(asm);
         VerifyAscent(asm,code,settings);
         var cap=main.GetMethod("Limit",Flags);
@@ -284,6 +285,25 @@ class Verify {
         }
         Console.WriteLine("Cap and cutscene geometry passed.");
     }
+    static void VerifyBanters(Assembly asm,object settings)
+    {
+        if((bool)settings.GetType().GetField("LocationBanters").GetValue(settings))
+            throw new Exception("Location banters should be opt-in");
+        var type=asm.GetType("ExpandedRetinue.Banters",true);
+        var ids=(HashSet<string>)type.GetField("LocalLists",Flags).GetValue(null);
+        if(ids.Count!=105 || !ids.Contains("110f651041ea44de8e155896494b5591") ||
+           ids.Contains("7a7de776863c45c4b906b1ce5be36004") || ids.Contains("eae4b350918f4dce895277f161fdf6e8"))
+            throw new Exception("Banter list classification");
+        var h=new Harmony("verify.locationbanters");
+        try {
+            type.GetMethod("Install",Flags).Invoke(null,new object[]{h});
+            var methods=h.GetPatchedMethods().Select(m=>m.Name).ToArray();
+            if(methods.Length!=4 || new[]{"RunAction","GetWeightedBarkBanters","HandleBarkBanter","Tick"}.Except(methods).Any())
+                throw new Exception("Banter hook inventory");
+            Console.WriteLine("Location banter default, list IDs and four native Harmony targets passed.");
+        } finally { h.UnpatchAll(h.Id); }
+    }
+
     static void VerifyDiagnostics(Type main,object settings)
     {
         var type=settings.GetType();

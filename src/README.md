@@ -1,10 +1,10 @@
-# Expanded Retinue 0.4.4
+# Expanded Retinue 0.4.5
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.4.4 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.4.5 passed offline tests on Rogue Trader PC 1.7.2.2549. Both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -15,6 +15,12 @@ Close Rogue Trader. Extract the ExpandedRetinue folder into the game's UnityModM
     %USERPROFILE%\AppData\LocalLow\Owlcat Games\Warhammer 40000 Rogue Trader\UnityModManager\ExpandedRetinue
 
 Disable More Party Slots RT, separate formation expanders and any other mod that patches the party limit. Dynamic Formation Grid is built in. Disable any standalone copy before launching. When upgrading, replace the DLL, Info.json and README.md with the game closed. Leave Settings.xml in place.
+
+## Exploration
+
+**Play all eligible location-specific banters (experimental)** is off by default. Enable it before entering a trigger. The game makes its normal first choice, including generic banter. Other eligible conversations from recognized area lists at the winning priority follow one at a time. Each conversation keeps its normal choice of reply. Generic alternatives, chapter reactions and scripted scenes are excluded from the queue.
+
+New game banters take priority over added conversations. Interruptions, leaving the area or moving more than 30 metres from the starting point can end the sequence. A conversation counts as played when it starts, even if interrupted. Unstarted entries are never marked played by the queue. Saves do not store the queue. Locations sharing a list may run out of new dialogue sooner.
 
 ## Recruitment and Act 3
 

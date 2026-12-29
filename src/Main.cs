@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.4.4.0")]
+[assembly: AssemblyVersion("0.4.5.0")]
 
 namespace ExpandedRetinue
 {
@@ -27,6 +27,7 @@ namespace ExpandedRetinue
         [System.Xml.Serialization.XmlElement("CabinAmbushFix")]
         public bool SpecialCutscenes = true;
         public bool NormalizeBirdAscent = true;
+        public bool LocationBanters;
         // The new XML name deliberately ignores the old default-on logging preferences.
         public bool ExtendedDiagnostics;
         internal bool DebugLog { get; private set; }
@@ -119,6 +120,7 @@ namespace ExpandedRetinue
             Portraits.Install();
             Recruitment.Install();
             Combat.Install();
+            Banters.Enable();
             InstallDiagnostics(PatchGroup);
             Mastiffs.Reset();
             entry.OnUpdate = Mastiffs.Update;
@@ -142,6 +144,8 @@ namespace ExpandedRetinue
             S.Remember = GUILayout.Toggle(S.Remember,"Remember the last confirmed party");
             if (S.Remember) S.Persist = GUILayout.Toggle(S.Persist,"Keep roster in each game save");
             Combat.Draw();
+            GUILayout.Space(10);
+            Banters.Draw();
             GUILayout.Space(10);
             GUILayout.Label("Movement");
             if(birdTiming)

@@ -18,9 +18,13 @@ try {
     if($LASTEXITCODE) {throw 'Test compilation failed'}
     dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll "-out:$test\MastiffTests.exe" "$PSScriptRoot\Mastiffs.cs" "$PSScriptRoot\MastiffTests.cs"
     if($LASTEXITCODE) {throw 'Mastiff test compilation failed'}
+    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll -r:netstandard.dll -r:0Harmony.dll "-out:$test\BanterTests.exe" "$PSScriptRoot\Banters.cs" "$PSScriptRoot\BanterLists.cs" "$PSScriptRoot\BanterTests.cs"
+    if($LASTEXITCODE) {throw 'Banter test compilation failed'}
 } finally {Pop-Location}
 & "$test\MastiffTests.exe"
 if($LASTEXITCODE) {throw 'Mastiff tests failed'}
+& "$test\BanterTests.exe" $managed
+if($LASTEXITCODE) {throw 'Banter tests failed'}
 & "$test\Verify.exe" $managed $test $pkg
 if($LASTEXITCODE) {throw 'Verification failed'}
 $dll=Join-Path $pkg 'ExpandedRetinue.dll'

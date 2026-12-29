@@ -6,9 +6,11 @@ Expanded Retinue is a single-player Unity Mod Manager mod for Warhammer 40,000 R
 
 Party limits above 16 are experimental. Custom formations remember positions by character. The editor uses the directly controllable roster. Modded companions have not been tested in-game.
 
+Under **Exploration**, enable **Play all eligible location-specific banters (experimental)** to hear additional conversations at ambient triggers. This option is off by default.
+
 ## Build and test
 
-Version 0.4.4 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Install PowerShell 7, a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
+Version 0.4.5 passed offline tests on Rogue Trader PC 1.7.2.2549. Both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Install PowerShell 7, a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
 
 ```powershell
 $game = 'D:\Games\Warhammer 40,000 Rogue Trader'

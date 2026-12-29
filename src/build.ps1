@@ -12,7 +12,7 @@ $refs=$refs | ForEach-Object { $_.Replace("$managed\","") }
 $grid=Get-ChildItem "$PSScriptRoot/Grid/*.cs" | Sort-Object Name | Select-Object -ExpandProperty FullName
 Push-Location $managed
 try {
-dotnet $csc -nologo -noconfig -nostdlib -optimize+ -deterministic -target:library "-out:$out\ExpandedRetinue.dll" @refs "-r:$UMM\UnityModManager.dll" "$PSScriptRoot\Main.cs" "$PSScriptRoot\Scenes.cs" "$PSScriptRoot\Lacerax.cs" @grid "$PSScriptRoot\Combat.cs" "$PSScriptRoot\Mastiffs.cs" "$PSScriptRoot\BirdTraversal.cs" "$PSScriptRoot\Ascent.cs" "$PSScriptRoot\Recruitment.cs" "$PSScriptRoot\Portraits.cs"
+dotnet $csc -nologo -noconfig -nostdlib -optimize+ -deterministic -target:library "-out:$out\ExpandedRetinue.dll" @refs "-r:$UMM\UnityModManager.dll" "$PSScriptRoot\Main.cs" "$PSScriptRoot\Scenes.cs" "$PSScriptRoot\Lacerax.cs" @grid "$PSScriptRoot\Combat.cs" "$PSScriptRoot\Mastiffs.cs" "$PSScriptRoot\BirdTraversal.cs" "$PSScriptRoot\Ascent.cs" "$PSScriptRoot\Recruitment.cs" "$PSScriptRoot\Portraits.cs" "$PSScriptRoot\Banters.cs" "$PSScriptRoot\BanterLists.cs"
 } finally { Pop-Location }
 if ($LASTEXITCODE) {throw 'Compilation failed'}
 Copy-Item "$PSScriptRoot\Info.json","$PSScriptRoot\README.md","$PSScriptRoot\README.txt" -Destination $out

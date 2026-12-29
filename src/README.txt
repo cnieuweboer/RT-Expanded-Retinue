@@ -1,8 +1,14 @@
-EXPANDED RETINUE  0.4.4
+EXPANDED RETINUE  0.4.5
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.4.5
+
+Added an optional experimental setting under Exploration to play the
+remaining eligible location banters in sequence. The original conversation
+plays first. The setting is off by default and can be changed in game.
 
 NEW IN 0.4.4
 
