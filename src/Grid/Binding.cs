@@ -143,16 +143,5 @@ namespace DynamicFormationGrid
             s.Save();
             return true;
         }
-
-        static bool EffectiveMetric(PartyFormationCustom form,out float length,out AbstractUnitEntity tank)
-        {
-            length=0; tank=null;
-            var s=Resolve(form);
-            if(s==null) return false;
-            var coords=s.roster.world;
-            length=Geometry.Measure(coords,coords.Length,1,out int i);
-            tank=s.units[i];
-            return true;
-        }
     }
 }

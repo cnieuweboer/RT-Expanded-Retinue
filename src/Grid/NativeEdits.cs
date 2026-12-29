@@ -65,7 +65,9 @@ namespace DynamicFormationGrid
         // Preserve unsnapped values until an actual drag or stick edit.
         static bool Display(FormationCharacterBaseView __instance)
         {
-            if(!(__instance is FormationCharacterPCView || __instance is FormationCharacterConsoleView)) return true;
+            // Only suppress native writes when that input mode can track edits.
+            if(!(pcReady && __instance is FormationCharacterPCView) &&
+               !(padReady && __instance is FormationCharacterConsoleView)) return true;
             var model=(FormationCharacterVM)getCharacter.Invoke(__instance,null);
             Remember(__instance,model);
             return false;

@@ -4,7 +4,7 @@ Add-Type -Path $Cecil
 $game=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $Managed Code.dll))
 $mod=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $Dll).Path)
 $main=$mod.MainModule.GetType('DynamicFormationGrid.Main')
-$hooks=[regex]::Matches((Get-Content "$PSScriptRoot/Main.cs" -Raw),'Hook<(\w+)>\("([^"]+)",([^;]+)\);')
+$hooks=[regex]::Matches((Get-Content "$PSScriptRoot/Main.cs" -Raw),'Hook<(\w+)>\(h,"([^"]+)",([^;]+)\);')
 function Confirm-Hook([string]$type,[string]$name,[string]$patches){
     $types=@($game.MainModule.Types.Where({$_.Name -eq $type}))
     if($types.Count -ne 1){throw "Missing or ambiguous $type"}
@@ -37,7 +37,7 @@ function Confirm-Hook([string]$type,[string]$name,[string]$patches){
 }
 foreach($h in $hooks){ Confirm-Hook $h.Groups[1].Value $h.Groups[2].Value $h.Groups[3].Value }
 Confirm-Hook PartyAutoFormationHelper Setup 'nameof(Arrange)'
-if($hooks.Count -ne 21){throw "Review hook inventory"}
+if($hooks.Count -ne 17){throw "Review hook inventory"}
 "Verified $($hooks.Count+1) patch targets and argument types"
 
 $hostEntry=$main.Methods.Where({$_.Name -eq "Install" -and $_.IsPublic -and $_.IsStatic -and $_.Parameters.Count -eq 3})

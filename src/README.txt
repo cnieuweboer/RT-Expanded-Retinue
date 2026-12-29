@@ -1,8 +1,27 @@
-EXPANDED RETINUE  0.4.1
+EXPANDED RETINUE  0.4.4
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.4.4
+
+Removed four unused formation patches. Expanded movement, editor controls
+and saved formation assignments remain unchanged.
+
+NEW IN 0.4.3
+
+A game update that breaks one formation editor can leave the other
+editor and expanded slots working. The settings panel lists unavailable
+formation features. A failed combat reserve patch no longer disables
+the turn hooks used by cabin pet recovery.
+
+NEW IN 0.4.2
+
+Extended diagnostics default to off. Enable them under Troubleshooting
+and restart the game to capture detailed logs, including Act 3 events.
+Restart again after disabling them to unload the extra hooks.
+Manual pet recovery still logs its results.
 
 NEW IN 0.4.1
 
@@ -103,7 +122,7 @@ NEW IN 0.3.14
 
 Movement now includes an option to normalize bird animations on ascent.
 It defaults to on. Descending stays unchanged. Cutscenes shows spacing
-in meters. Both logging options are under Troubleshooting.
+in meters. The extended diagnostics setting is under Troubleshooting.
 
 NEW IN 0.3.13
 
@@ -169,8 +188,7 @@ NEW IN 0.3.2
 Recruitment now uses the chosen party limit for overflow and mandatory
 recruit slots. Act 3 rescue and quest scripts are unchanged. Keep a save
 before Act 3. For issues, search GameLogFull.txt for ExpandedRetinue and
-look for Recruit and Act3 entries. Act 3 logging may contain spoilers and
-can be turned off separately in the mod settings.
+look for Recruit and Act3 entries. Both use extended diagnostics.
 
 INSTALL WITH MODFINDER RT
 

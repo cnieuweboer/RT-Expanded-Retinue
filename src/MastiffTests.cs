@@ -78,6 +78,7 @@ namespace ExpandedRetinue
     class Settings
     {
         internal bool SpecialCutscenes=true;
+        internal bool DebugLog => false;
         internal void Save(Entry e) {}
     }
     static class Main

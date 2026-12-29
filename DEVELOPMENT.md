@@ -1,6 +1,6 @@
 # Expanded Retinue development
 
-Version 0.4.1 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered the PC formation editor, save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.4.4 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
@@ -30,7 +30,7 @@ Pass `-UMM` to [build.ps1](src/build.ps1) for a custom loader directory. [verify
 
 ### Dynamic Formation Grid (0.4.1)
 
-Integrated the user-supplied independent DynamicFormationGrid-0.4.0-source.zip (SHA256 976CBB085BEBB530205C34D0C7A38C93E0EA7EEEA303D385C8E5D626607DCEC6) in src/Grid, excluding its standalone adapter and manifest. The prior formation module and associated tests were removed. The host calls DynamicFormationGrid.Main.Install once. Never load the standalone version alongside this build. The geometry and native settings tests run through verify.ps1. Supply -Cecil with the path to Mono.Cecil.dll to check all 22 hook signatures.
+Integrated the user-supplied independent DynamicFormationGrid-0.4.0-source.zip (SHA256 976CBB085BEBB530205C34D0C7A38C93E0EA7EEEA303D385C8E5D626607DCEC6) in src/Grid, excluding its standalone adapter and manifest. The prior formation module and associated tests were removed. The host calls DynamicFormationGrid.Main.Install once. Never load the standalone version alongside this build. The geometry and native settings tests run through verify.ps1. Supply -Cecil with the path to Mono.Cecil.dll to check all 18 hook signatures.
 
 PartyFormationCustom stores coordinates. Binding.cs associates unit IDs with slots under DynamicFormationGrid.v1. plus the preset GUID in player settings. A legacy save cannot identify absent owners from coordinates alone. Test the first save with the usual party, reorder, remove and restore a companion, then reload. Reset should affect only the selected preset.
 
@@ -123,3 +123,29 @@ See [Lacerax.cs](src/Lacerax.cs) for the current implementation.
 Disable overlapping party-limit and formation mods for a baseline. The blocker API changed in game build 1.7.2.2442. Check `UnitMovementAgentBase.UpdateBlocker` against the current assembly before changing the combat hooks.
 
 For ModFinder RT, zip the clean `package/ExpandedRetinue` folder with `Info.json` and `ExpandedRetinue.dll` directly inside it. Inspect the archive before release. Close the game for installation and preserve `Settings.xml`. To uninstall, restore a vanilla-sized party, save separately outside combat, close the game and remove the mod. Use the troubleshooting recovery action only for stuck state.
+
+### Optional diagnostics (0.4.2)
+
+`Settings.CaptureDiagnostics` captures the extended diagnostics setting at startup. The old XML fields `DebugLog` and `RecoveryLog` previously defaulted to true. Only `ExtendedDiagnostics` persists now. Ignore the retired `Act3Diagnostics` field from the two-toggle test build. Keep the active session separate from pending UI changes.
+
+Register observer-only hooks through `Main.InstallDiagnostics` with independent Harmony IDs. Extended mode adds portrait highlighting, four recruitment callbacks and eight Act 3 callbacks. Keep gameplay patches, error reporting and manual recovery independent. Guard expensive trace arguments before evaluating them.
+
+For a live check, restart after each change and inspect GameLogFull.txt for `portraitLog`, `recruitmentLog` and `recoveryLog` in extended mode. Expect none of those groups by default. Check ordinary recruitment and portrait synchronization in all modes.
+
+### Patch isolation (introduced in 0.4.3, updated for 0.4.4)
+
+The 18 formation registrations have five independent Harmony owners. Auto (1) compacts native slots independently. Core (6) supplies capacity and identity mapping. Editor (4) requires Core. PC (3) and Gamepad (4) each require Editor. Only suppress native position setup and teardown for a view whose input hooks succeeded. Without input tracking the replacement cannot commit edits. Keep the two portrait diagnostic and gameplay owners separate.
+
+The turns group (4) maintains the area lifecycle, cabin observation and pending portrait refresh. Combat reserves (6) depend on it. Keep admission, required companions, occupancy and exit together to avoid partial exclusions. Test save reload, combat exit and a change of area.
+
+`IsolationTests.cs` runs only in the offline verifier. It resolves the compiled registrations, redirects Harmony to stand-in methods and throws at the last registration of each owner. Check rollback, dependencies, native editor fallback and repeat initialization. Desktop CLR cannot emit all native UI targets due to default interface methods. Run the separate Cecil signature checks and confirm successful registration in Unity.
+
+### Native formation metrics (0.4.4)
+
+Removed the four Harmony prefixes for `BlueprintPartyFormation.Length`, `BlueprintPartyFormation.Tank`, `PartyFormationCustom.Length` and `PartyFormationCustom.Tank`. Leave these getters under native control. They are separate from automatic formation role placement and the active preset index.
+
+**Inspected on PC 1.7.2.2549** A Mono.Cecil scan of 320 game assemblies, 42 managed UMM assemblies and 12 Owlcat mod assemblies found no direct callers of these getters, including calls through `IImmutablePartyFormation`. In `Code.dll`, `PartyFormationHelper.FillFormationPositions` and its local anchor, center and front functions use `GetOffset`. The front calculation takes the largest selected Y offset. `FormationCharacterVM` also reads offsets. Preserve the existing offset hooks and character-to-slot mapping.
+
+**Reasoning** Native `BlueprintPartyFormation.GetLength` computes a maximum squared distance over stored coordinates. `GetTankIndex` picks the minimum of abs(x) minus y. The former patches used active, scaled positions and could change results even for small parties. Spare slots and absent characters can make the values differ. With no identified consumer, overriding these API semantics adds compatibility and maintenance risk. No measurable performance gain is assumed.
+
+**Limits and recheck** Static analysis cannot exclude dynamic reflection or future consumers. If movement changes, inspect the installed game's call sites for `get_Length` and `get_Tank` on both concrete types and their interfaces. Establish the caller's coordinate units and roster assumptions before restoring any override. Run the formation suite and verify movement with front, center and selected-unit anchors in game.

@@ -269,7 +269,7 @@ namespace ExpandedRetinue
                 case Step.Done:
                     if(run!=null) run.Present++;
                     pet.Finish();
-                    Main.Trace(label+" already active. No change.");
+                    if(Main.S.DebugLog) Main.Trace(label+" already active. No change.");
                     break;
                 case Step.Activate:
                     var previous=part.PetIsInGame;

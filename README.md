@@ -8,7 +8,7 @@ Party limits above 16 are experimental. Custom formations remember positions by 
 
 ## Build and test
 
-Version 0.4.1 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered the PC formation editor, save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Install PowerShell 7, a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
+Version 0.4.4 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Install PowerShell 7, a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
 
 ```powershell
 $game = 'D:\Games\Warhammer 40,000 Rogue Trader'

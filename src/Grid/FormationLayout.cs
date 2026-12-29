@@ -140,7 +140,7 @@ namespace DynamicFormationGrid
                 originalGrid=grid;
                 originalGrid.enabled=false;
             }
-            ExpandedRetinue.Main.Trace($"Formation guides: linked={guides!=null}, sprite={spriteName ?? "missing"}.");
+            if(ExpandedRetinue.Main.S.DebugLog) ExpandedRetinue.Main.Trace($"Formation guides: linked={guides!=null}, sprite={spriteName ?? "missing"}.");
             board=Child(viewport,"DFG positions");
             for(int i=0;i<views.Count;i++)
             {

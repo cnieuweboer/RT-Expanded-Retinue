@@ -40,24 +40,6 @@ namespace DynamicFormationGrid
             return changed;
         }
 
-        // Match the native front score and squared-distance contract, using
-        // active coordinates in world units. Ignore reserve capacity and absent slots.
-        internal static float Measure(Vector2[] slots,int count,float scale,out int tank)
-        {
-            tank=0;
-            if(count<=0) return 0;
-            for(int i=1;i<count;i++)
-                if(Math.Abs(slots[i].x)-slots[i].y < Math.Abs(slots[tank].x)-slots[tank].y) tank=i;
-            float radius2=0;
-            for(int i=0;i<count;i++)
-            {
-                float x=(slots[i].x-slots[tank].x)*scale;
-                float y=(slots[i].y-slots[tank].y)*scale;
-                radius2=Math.Max(radius2,x*x+y*y);
-            }
-            return radius2;
-        }
-
         internal static float FitBoard(Rect board,Vector2 available,out Vector2 shift)
         {
             float zoom=Math.Min(available.x/board.width,available.y/board.height)*.98f;

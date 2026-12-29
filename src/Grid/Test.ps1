@@ -39,7 +39,6 @@ foreach($s in 0.4,1,1.7){
 
 
 $compact=$geometry.GetMethod("Compact",56)
-$measure=$geometry.GetMethod("Measure",40)
 $edited=$geometry.GetMethod("Edited",40)
 foreach($n in 1,2,5,6,7,8,12,17,24,47,48,49,72,96,257){
     foreach($tanks in 1,2){
@@ -78,7 +77,7 @@ foreach($n in 1,2,5,6,7,8,12,17,24,47,48,49,72,96,257){
         }
     }
 }
-# Exercise a saved tail with a dramatic outlier that must not count as active.
+# Retain the saved tail when shrinking or extending a formation.
 $src=[UnityEngine.Vector2[]]::new(77)
 $src[0]=[UnityEngine.Vector2]::new(1,-1)
 $src[1]=[UnityEngine.Vector2]::new(0,0)
@@ -88,23 +87,6 @@ $short=$reserve.Invoke($null,@($src,3,[float]2))
 Confirm-GridTest ([Object]::ReferenceEquals($short,$src)) "Absent tail truncated"
 $long=$reserve.Invoke($null,@($src,310,[float]2))
 for($i=0;$i -lt $src.Length;$i++){Confirm-GridTest ($long[$i].Equals($src[$i])) "Long save changed"}
-$call=[object[]]@($long,3,[float]2,0)
-$length=$measure.Invoke($null,$call)
-Confirm-GridTest ($length -eq 100 -and $call[3] -eq 1) "Inactive tank or missing world scale"
-$call[1]=77
-$length=$measure.Invoke($null,$call)
-Confirm-GridTest ($length -gt 6000000 -and $call[3] -eq 76) "Returning slot ignored"
-$slots=$reserve.Invoke($null,@([UnityEngine.Vector2[]]::new(1),80,[float]1.7))
-foreach($active in 1,7,48,80){
-    $call=[object[]]@($slots,$active,[float]1.7,0)
-    $actual=$measure.Invoke($null,$call)
-    $expected=0.0
-    for($i=0;$i -lt $active;$i++){
-        $v=$slots[$i]
-        $expected=[Math]::Max($expected,($v.x*$v.x+$v.y*$v.y)*1.7*1.7)
-    }
-    Confirm-GridTest ([Math]::Abs($actual-$expected) -lt .001) "Generated distance mismatch"
-}
 foreach($edit in $true,$false){
     foreach($same in $true,$false){
         foreach($move in $true,$false){

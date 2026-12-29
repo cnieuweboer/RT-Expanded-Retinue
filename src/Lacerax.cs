@@ -71,7 +71,7 @@ namespace ExpandedRetinue
                         var flag=pet.Features.Hidden;
                         if(Hold(flag,()=>flag.Count,()=>flag.Retain(null),()=>{
                             if(flag.Count>0) flag.Release(null);
-                        })) Main.Trace("Lacerax dialogue hiding pet "+pet.CharacterName);
+                        }) && Main.S.DebugLog) Main.Trace("Lacerax dialogue hiding pet "+pet.CharacterName);
                     }
                 }
                 catch(Exception e)
@@ -106,7 +106,7 @@ namespace ExpandedRetinue
                     try { release(); }
                     catch(Exception e) { Main.Mod.Logger.Error("Lacerax pet release: "+e.Message); }
                 }
-                Main.Trace($"Lacerax released {releases.Length} pet visibility holds ({reason}).");
+                if(Main.S.DebugLog) Main.Trace($"Lacerax released {releases.Length} pet visibility holds ({reason}).");
             }
         }
 
@@ -221,13 +221,16 @@ namespace ExpandedRetinue
                     {
                         // ActiveUnits includes pets, even though the placement command excludes them.
                         pet=unit.IsPet;
-                        if(pet) Main.Trace("Lacerax skipped pet seating "+unit.UniqueId);
+                        if(pet)
+                        {
+                            if(Main.S.DebugLog) Main.Trace("Lacerax skipped pet seating "+unit.UniqueId);
+                        }
                         else if(show.Standing.TryGetValue(unit.UniqueId,out float yaw))
                         {
                             moved=true;
                             unit.SetOrientation(yaw);
                             unit.UpdateViewTransformImmediately();
-                            Main.Trace("Lacerax standing spectator "+unit.UniqueId);
+                            if(Main.S.DebugLog) Main.Trace("Lacerax standing spectator "+unit.UniqueId);
                         }
                     }
                 }

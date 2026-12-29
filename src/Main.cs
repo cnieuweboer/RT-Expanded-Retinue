@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.4.1.0")]
+[assembly: AssemblyVersion("0.4.4.0")]
 
 namespace ExpandedRetinue
 {
@@ -22,11 +22,16 @@ namespace ExpandedRetinue
         public int Maximum = 12, Width = 5;
         public int AscentLimitSteps = 20;
         public float Spacing = 1.5f;
-        public bool Expand = true, Remember = true, Persist = true, Position = true, DebugLog = true;
+        public bool Expand = true, Remember = true, Persist = true, Position = true;
         // Keep 0.3.28's opt-out across upgrades.
         [System.Xml.Serialization.XmlElement("CabinAmbushFix")]
         public bool SpecialCutscenes = true;
-        public bool RecoveryLog = true, NormalizeBirdAscent = true;
+        public bool NormalizeBirdAscent = true;
+        // The new XML name deliberately ignores the old default-on logging preferences.
+        public bool ExtendedDiagnostics;
+        internal bool DebugLog { get; private set; }
+        internal bool RestartPending => DebugLog!=ExtendedDiagnostics;
+        internal void CaptureDiagnostics() => DebugLog=ExtendedDiagnostics;
         public override void Save(Entry e) => Save(this,e);
     }
 
@@ -44,10 +49,37 @@ namespace ExpandedRetinue
         static int InitialLimit() => S.Remember ? Limit() : 6;
         internal static void Trace(string message) { if (S.DebugLog) Mod.Logger.Log(message); }
         internal static HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(Main),name);
+        internal static void PatchGroup(string id,Action<Harmony> install) =>
+            TryGroup("expandedretinue."+id,install,Mod.Logger.Log,Mod.Logger.Error);
+
+        internal static bool TryGroup(string id,Action<Harmony> install,Action<string> log,Action<string> error)
+        {
+            var h=new Harmony(id);
+            try { install(h); }
+            catch(Exception e)
+            {
+                try { h.UnpatchAll(id); }
+                catch(Exception rollback) { error(id+" rollback failed: "+rollback); }
+                error(id+" unavailable: "+e);
+                return false;
+            }
+            log?.Invoke(id+" patches loaded.");
+            return true;
+        }
+
+        internal static void InstallDiagnostics(Action<string,Action<Harmony>> install)
+        {
+            if(!S.DebugLog) return;
+            install("portraitLog",Portraits.InstallDiagnostics);
+            install("recruitmentLog",Recruitment.InstallDiagnostics);
+            install("recoveryLog",Recruitment.InstallRecoveryDiagnostics);
+        }
+
         public static bool Load(Entry entry)
         {
             Mod = entry;
             S = UnityModManager.ModSettings.Load<Settings>(entry) ?? new Settings();
+            S.CaptureDiagnostics();
             var h = new Harmony("expandedretinue.party");
             try
             {
@@ -87,6 +119,7 @@ namespace ExpandedRetinue
             Portraits.Install();
             Recruitment.Install();
             Combat.Install();
+            InstallDiagnostics(PatchGroup);
             Mastiffs.Reset();
             entry.OnUpdate = Mastiffs.Update;
             entry.OnHideGUI = e => Mastiffs.HideRestore();
@@ -104,7 +137,8 @@ namespace ExpandedRetinue
         {
             S.Expand = GUILayout.Toggle(S.Expand,"Expand party size");
             if (S.Expand) S.Maximum = Slider(PartyLabel(S.Maximum),S.Maximum,6,PartyCapacity);
-            if(!formations) GUILayout.Label("Formation support unavailable. Stay at 12 units including pets.");
+            if(!formations) GUILayout.Label("Expanded formation slots unavailable. Stay at 12 units including pets.");
+            if(DynamicFormationGrid.Main.Warning!=null) GUILayout.Label(DynamicFormationGrid.Main.Warning);
             S.Remember = GUILayout.Toggle(S.Remember,"Remember the last confirmed party");
             if (S.Remember) S.Persist = GUILayout.Toggle(S.Persist,"Keep roster in each game save");
             Combat.Draw();
@@ -145,9 +179,9 @@ namespace ExpandedRetinue
             GUILayout.Label("Troubleshooting");
             Mastiffs.DrawRecovery(e);
             GUILayout.Space(10);
-            S.DebugLog = GUILayout.Toggle(S.DebugLog,"Log roster, portraits, recruitment and cutscene diagnostics to GameLogFull.txt");
-            if(S.DebugLog && Recruitment.RecoveryReady)
-                S.RecoveryLog = GUILayout.Toggle(S.RecoveryLog,"Log Act 3 companion recovery states (contains spoilers)");
+            S.ExtendedDiagnostics = GUILayout.Toggle(S.ExtendedDiagnostics,"Enable extended diagnostics (requires game restart)");
+            if(S.RestartPending)
+                GUILayout.Label("Restart Rogue Trader to apply the diagnostics change.");
             GUILayout.Space(10);
             GUILayout.Label("If the wrong companions are preselected, clear the remembered roster for this game.");
             GUILayout.Label("Your active party stays the same.");
@@ -207,7 +241,7 @@ namespace ExpandedRetinue
                 Memory.Add(p,ids);
                 if (S.Persist) p.Settings.List[Key] = string.Join("\n",ids);
                 else p.Settings.List.Remove(Key);
-                Trace("Confirmed " + ids.Length + " characters.");
+                if(S.DebugLog) Trace("Confirmed " + ids.Length + " characters.");
             }
             catch(Exception e) { Mod.Logger.Error("Cannot remember party: " + e); }
         }
@@ -245,7 +279,7 @@ namespace ExpandedRetinue
                 bool defaults = source==RosterSource.Default;
                 var picked = Match(ids,available,c=>c.UnitRef.Id,
                     c=>c.UnitRef.Entity is BaseUnitEntity u && !u.IsPet && !u.IsDead,Navigator,defaults && mandatory.Any(Navigator),room,defaults);
-                Trace($"Picker: {mandatory.Count} mandatory, {picked.Count} optional, cap {Limit()}, source={source}.");
+                if(S.DebugLog) Trace($"Picker: {mandatory.Count} mandatory, {picked.Count} optional, cap {Limit()}, source={source}.");
                 return picked;
             }
             catch(Exception e) { Mod.Logger.Error("Using default party order: " + e); return available; }

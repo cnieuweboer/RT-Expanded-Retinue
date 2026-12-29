@@ -14,42 +14,33 @@ namespace ExpandedRetinue
 {
     internal static class Recruitment
     {
-        internal static bool Ready, RecoveryReady;
+        internal static bool Ready;
         static bool warned;
         static HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(Recruitment),name);
-        static void Group(string id,Action<Harmony> install)
-        {
-            var h=new Harmony("expandedretinue."+id);
-            try { install(h); Main.Mod.Logger.Log(id+" patches loaded."); }
-            catch(Exception e)
-            {
-                h.UnpatchAll(h.Id);
-                Main.Mod.Logger.Error(id+" unavailable: "+e);
-            }
-        }
         internal static void Install()
         {
             // Install the two limits together. Failure of an optional observer cannot disable them.
-            Group("recruitment",h=>{
+            Main.PatchGroup("recruitment",h=>{
                 h.Patch(AccessTools.DeclaredMethod(typeof(Recruit),"RunAction"),transpiler:Hook(nameof(RecruitLimit)));
                 h.Patch(AccessTools.DeclaredMethod(typeof(Recruit),"ShowPartyInterface"),transpiler:Hook(nameof(PickerLimit)));
                 Ready=true;
             });
-            Group("recruitmentLog",h=>{
-                foreach(string method in new[]{"AddCompanion","RemoveCompanionInternal"})
-                    h.Patch(AccessTools.DeclaredMethod(typeof(Player),method),postfix:Hook(nameof(Change)));
-                foreach(string method in new[]{"RunAction","ShowPartyInterface"})
-                    h.Patch(AccessTools.DeclaredMethod(typeof(Recruit),method),prefix:Hook(nameof(Begin)));
-            });
-            Group("recoveryLog",h=>{
-                foreach(string method in new[]{"StartEtudeInternal","InternalMarkCompleted","UnstartEtude"})
-                    h.Patch(AccessTools.DeclaredMethod(typeof(EtudesSystem),method),postfix:Hook(nameof(Story)));
-                foreach(string method in new[]{"HandleQuestObjectiveStarted","HandleQuestObjectiveBecameVisible",
-                    "HandleQuestObjectiveCompleted","HandleQuestObjectiveFailed"})
-                    h.Patch(AccessTools.DeclaredMethod(typeof(EtudesSystem),method),postfix:Hook(nameof(Objective)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(TurnController),"OnAreaDidLoad"),postfix:Hook(nameof(Snapshot)));
-                RecoveryReady=true;
-            });
+        }
+        internal static void InstallDiagnostics(Harmony h)
+        {
+            foreach(string method in new[]{"AddCompanion","RemoveCompanionInternal"})
+                h.Patch(AccessTools.DeclaredMethod(typeof(Player),method),postfix:Hook(nameof(Change)));
+            foreach(string method in new[]{"RunAction","ShowPartyInterface"})
+                h.Patch(AccessTools.DeclaredMethod(typeof(Recruit),method),prefix:Hook(nameof(Begin)));
+        }
+        internal static void InstallRecoveryDiagnostics(Harmony h)
+        {
+            foreach(string method in new[]{"StartEtudeInternal","InternalMarkCompleted","UnstartEtude"})
+                h.Patch(AccessTools.DeclaredMethod(typeof(EtudesSystem),method),postfix:Hook(nameof(Story)));
+            foreach(string method in new[]{"HandleQuestObjectiveStarted","HandleQuestObjectiveBecameVisible",
+                "HandleQuestObjectiveCompleted","HandleQuestObjectiveFailed"})
+                h.Patch(AccessTools.DeclaredMethod(typeof(EtudesSystem),method),postfix:Hook(nameof(Objective)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(TurnController),"OnAreaDidLoad"),postfix:Hook(nameof(Snapshot)));
         }
 
         static IEnumerable<CodeInstruction> RecruitLimit(IEnumerable<CodeInstruction> instructions) => Replace(instructions,false);
@@ -101,8 +92,7 @@ namespace ExpandedRetinue
         }
 
         // Read-only observations. No blueprint writes, quest actions, or save data.
-        static bool Logging => Main.S.DebugLog && Main.S.RecoveryLog;
-        static readonly HashSet<string> states=BuildStates();
+        static class RecoveryStates { internal static readonly HashSet<string> Names=BuildStates(); }
         static HashSet<string> BuildStates()
         {
             var names=new HashSet<string>(StringComparer.Ordinal){"Reunion","ReturnMercsInLab","ReturnMercsInPit",
@@ -113,10 +103,10 @@ namespace ExpandedRetinue
                 foreach(var prefix in new[]{"Find","CanFind","Leave"}) names.Add(prefix+who);
             return names;
         }
-        internal static bool Tracked(string name) => states.Contains(name);
+        internal static bool Tracked(string name) => RecoveryStates.Names.Contains(name);
         static void Story(EtudesSystem __instance,BlueprintEtude __0,MethodBase __originalMethod)
         {
-            if(!Logging) return;
+            if(!Main.S.DebugLog) return;
             try
             {
                 if(__0!=null && Tracked(__0.name))
@@ -126,7 +116,7 @@ namespace ExpandedRetinue
         }
         static void Objective(QuestBookEntityEntry __0,MethodBase __originalMethod)
         {
-            if(!Logging) return;
+            if(!Main.S.DebugLog) return;
             try
             {
                 if(__0?.Quest?.Blueprint?.name=="Reunion_quest")
@@ -136,7 +126,7 @@ namespace ExpandedRetinue
         }
         static void Snapshot()
         {
-            if(!Logging) return;
+            if(!Main.S.DebugLog) return;
             try
             {
                 var p=Game.Instance?.Player;

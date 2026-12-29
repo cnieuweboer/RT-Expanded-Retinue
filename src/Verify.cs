@@ -51,6 +51,8 @@ class Verify {
         main.GetField("S",Flags).SetValue(null,settings);
         if(!(bool)settings.GetType().GetField("NormalizeBirdAscent").GetValue(settings))
             throw new Exception("Bird ascent default");
+        VerifyDiagnostics(main,settings);
+        IsolationTests.Run(asm);
         VerifyAscent(asm,code,settings);
         var cap=main.GetMethod("Limit",Flags);
         foreach(int n in new[]{-1,6,8,12,15,16,17,24,25,100}) {
@@ -274,13 +276,52 @@ class Verify {
         Console.WriteLine("Boarding hooks, rotated and linear platforms, 24 placements and fallback passed.");
         VerifyRaisedMarkers(scenes);
         VerifySpectators(scenes);
-        settings.GetType().GetField("DebugLog").SetValue(settings,false);
+
         VerifyPetVisibility(asm);
         foreach(int width in Enumerable.Range(1,6)) {
             var pts=((IEnumerable<Vector3>)scenes.GetMethod("Candidates",Flags).Invoke(null,new object[]{Vector3.zero,Vector3.forward,1.5f,width})).ToList();
             if(pts.Distinct().Count()!=width*4 || pts.Any(v=>v.z>=0) || Math.Abs(pts.Average(v=>v.x))>0.01) throw new Exception("Row geometry");
         }
         Console.WriteLine("Cap and cutscene geometry passed.");
+    }
+    static void VerifyDiagnostics(Type main,object settings)
+    {
+        var type=settings.GetType();
+        var extended=type.GetField("ExtendedDiagnostics");
+        if((bool)extended.GetValue(settings)) throw new Exception("Diagnostics default");
+        const BindingFlags instance=BindingFlags.Instance|BindingFlags.NonPublic;
+        var capture=type.GetMethod("CaptureDiagnostics",instance);
+        var pending=type.GetProperty("RestartPending",instance);
+        var groups=new List<string>();
+        Action<string,Action<Harmony>> record=(id,hook)=>groups.Add(id);
+        var xml=new System.Xml.Serialization.XmlSerializer(type);
+        var legacy=xml.Deserialize(new StringReader("<Settings><Maximum>16</Maximum><DebugLog>true</DebugLog><CabinAmbushFix>false</CabinAmbushFix><RecoveryLog>true</RecoveryLog><NormalizeBirdAscent>false</NormalizeBirdAscent></Settings>"));
+        if((bool)extended.GetValue(legacy) ||
+           (int)type.GetField("Maximum").GetValue(legacy)!=16 || (bool)type.GetField("SpecialCutscenes").GetValue(legacy) ||
+           (bool)type.GetField("NormalizeBirdAscent").GetValue(legacy)) throw new Exception("Legacy diagnostics migration");
+        foreach(bool enabled in new[]{false,true,true,false})
+        {
+            var oldXml=$"<Settings><ExtendedDiagnostics>{enabled.ToString().ToLowerInvariant()}</ExtendedDiagnostics><Act3Diagnostics>{(!enabled).ToString().ToLowerInvariant()}</Act3Diagnostics></Settings>";
+            var migrated=xml.Deserialize(new StringReader(oldXml));
+            if((bool)extended.GetValue(migrated)!=enabled) throw new Exception("Retired toggle changed diagnostics");
+            extended.SetValue(settings,enabled);
+            var expected=enabled ? new[]{"portraitLog","recruitmentLog","recoveryLog"} : new string[0];
+            if((bool)pending.GetValue(settings)==groups.SequenceEqual(expected)) throw new Exception("Restart reminder");
+            var buffer=new StringWriter();
+            xml.Serialize(buffer,settings);
+            var saved=xml.Deserialize(new StringReader(buffer.ToString()));
+            if(!extended.GetValue(saved).Equals(extended.GetValue(settings)) || buffer.ToString().Contains("Act3Diagnostics"))
+                throw new Exception("Saving diagnostic settings");
+            var previous=groups.ToArray();
+            groups.Clear();
+            main.GetMethod("InstallDiagnostics",Flags).Invoke(null,new object[]{record});
+            if(!groups.SequenceEqual(previous)) throw new Exception("Live diagnostic mode changed");
+            capture.Invoke(settings,null);
+            groups.Clear();
+            main.GetMethod("InstallDiagnostics",Flags).Invoke(null,new object[]{record});
+            if(!groups.SequenceEqual(expected) || (bool)pending.GetValue(settings)) throw new Exception("Diagnostic groups "+enabled);
+        }
+        Console.WriteLine("Diagnostic defaults, legacy XML, settings round trip, restart-only changes and optional patch groups passed.");
     }
     static void VerifyReserveRefresh(Assembly asm,Type hold,Type combat) {
         var type=asm.GetType("ExpandedRetinue.Combat+ReserveRefresh",true);

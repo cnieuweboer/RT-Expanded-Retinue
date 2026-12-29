@@ -29,6 +29,9 @@ namespace ExpandedRetinue
         static int? explorationStart;
 
         static HarmonyMethod Patch(string name) => new HarmonyMethod(typeof(Portraits),name);
+        internal static void InstallDiagnostics(Harmony h) =>
+            h.Patch(AccessTools.DeclaredMethod(typeof(PartyCharacterPCView),"SetSelected"),postfix:Patch(nameof(Highlighted)));
+
         internal static void Install()
         {
             var h=new Harmony("expandedretinue.portraits");
@@ -44,7 +47,6 @@ namespace ExpandedRetinue
                 h.Patch(AccessTools.DeclaredMethod(typeof(PartyPCView),"BindViewImplementation"),postfix:Patch(nameof(Attach)));
                 h.Patch(AccessTools.DeclaredMethod(typeof(PartyPCView),"HandleSwitchPartyCharacters"),postfix:Patch(nameof(Swapped)));
                 h.Patch(AccessTools.DeclaredMethod(typeof(PartyCharacterPCView),"OnBeginDrag"),prefix:Patch(nameof(Dragging)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(PartyCharacterPCView),"SetSelected"),postfix:Patch(nameof(Highlighted)));
                 h.Patch(AccessTools.DeclaredMethod(typeof(PartyCharacterVM),"HandleUnitClick"),prefix:Patch(nameof(Clicked)));
                 h.Patch(AccessTools.DeclaredMethod(typeof(PartyCharacterPCView),"OnEndDrag"),postfix:Patch(nameof(Dropped)));
                 h.Patch(AccessTools.PropertySetter(typeof(PartyVM),"StartIndex"),prefix:Patch(nameof(BeforePage)),
@@ -100,7 +102,7 @@ namespace ExpandedRetinue
                 int offset=combat?0:(explorationStart??0);
                 refresh=false;
                 if(!combat) explorationStart=null;
-                Main.Trace("Portraits "+(combat?"combat":"exploration")+" refresh, requested start="+offset);
+                if(Main.S.DebugLog) Main.Trace("Portraits "+(combat?"combat":"exploration")+" refresh, requested start="+offset);
                 restoring=!combat;
                 try { vm.SetStartIndex(offset); }
                 finally { restoring=false; }
@@ -228,7 +230,7 @@ namespace ExpandedRetinue
         static void FinishPage(PartyPCView bar,PartyVM vm,List<PartyCharacterPCView> views)
         {
             if(!bar.isActiveAndEnabled) return;
-            var before=Positions(views);
+            var before=Main.S.DebugLog ? Positions(views) : null;
             updateLayout(bar);
             if(Main.S.DebugLog)
                 Main.Trace("Portraits layout X before=["+string.Join(", ",before.Select(x=>x.ToString("F1")))+

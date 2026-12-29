@@ -1,10 +1,10 @@
-# Expanded Retinue 0.4.1
+# Expanded Retinue 0.4.4
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.4.1 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered the PC formation editor, save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.4.4 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -25,7 +25,7 @@ The mod does not change capture, rescue timing, quest objectives or spawning. Ke
 - **Recruit** shows recruitment attempts, picker requests, roster additions and removals, including temporary removals. Check the party size before and after the picker.
 - **Act3** shows selected story state transitions, Reunion objective events and area-load summaries when tracked states are active. A completed state alone does not prove a companion rejoined. Check the roster lines too.
 
-Both use the main diagnostics switch. **Log Act 3 companion recovery states** is on by default and can be disabled separately to avoid spoilers. Logs remain local. The mod does not write diagnostic data into saves.
+Select **Enable extended diagnostics** under Troubleshooting for recruitment and Act 3 events. Restart the game before reproducing the issue. Logs remain local. The mod does not write diagnostic data into saves.
 
 ## Party portrait order
 
@@ -113,7 +113,7 @@ When the game marks the party as boarding a platform in the same or following st
 
 Under Cutscenes, enable **Separate overlapping extras in cutscenes** to show the row size and spacing controls. Spacing is in meters, adjustable from 1.2 to 2.5 in 0.1 increments.
 
-Both logging options are under Troubleshooting. Diagnostics start enabled. Search for ExpandedRetinue in the game's GameLogFull.txt, one directory above UnityModManager. The startup messages should report party patches, movement and teleport patches, and Dynamic Formation Grid initialization for native PC and gamepad views. If formation support failed, stay within 12 total units. For a missed scene, keep the lines around the event before relaunching, the area, quest, party size, whether you skipped, and a screenshot if possible. No matching placement lines is useful information too.
+Under Troubleshooting, **Enable extended diagnostics** controls all optional logging. It defaults to off. Restart the game after changing it. Startup messages, errors and manual pet recovery reports remain available with diagnostics off. Search for ExpandedRetinue in the game's GameLogFull.txt, one directory above UnityModManager. The startup messages should report party patches, movement and teleport patches, and separate DynamicFormationGrid groups for Core, Auto, Editor, PC and Gamepad. If Core fails, stay within 12 total units including pets. If your editor is unavailable, avoid editing custom presets until support is restored. For a missed scene, keep the lines around the event before relaunching, the area, quest, party size, whether you skipped, and a screenshot if possible. No matching placement lines is useful information too.
 
 ## Remove
 

@@ -34,34 +34,33 @@ namespace ExpandedRetinue
 
         internal static void Install()
         {
-            var h=new Harmony("expandedretinue.combat");
-            try
-            {
-                void Add(Type t,string method,string hook,bool after=false)
-                {
-                    var target=AccessTools.DeclaredMethod(t,method) ?? throw new MissingMethodException(t.Name,method);
-                    var patch=new HarmonyMethod(typeof(Combat),hook);
-                    if(after) h.Patch(target,postfix:patch); else h.Patch(target,prefix:patch);
-                }
-                Add(typeof(UnitCombatJoinController),"CanJoinCombat",nameof(Eligible),true);
-                Add(typeof(UnitCombatJoinController),"ShouldStartCombat",nameof(Detect),true);
-                Add(typeof(PartUnitCombatState),"JoinCombat",nameof(Join));
-                Add(typeof(TurnController),"EnterTb",nameof(Enter));
-                Add(typeof(TurnController),"ExitTb",nameof(Exit),true);
-                Add(typeof(TurnController),"OnAreaBeginUnloading",nameof(Unload));
-                Add(typeof(TurnController),"OnAreaDidLoad",nameof(Loaded),true);
-                Add(typeof(TurnController),"Tick",nameof(Tick));
-                Add(typeof(CustomGridNodeController),"GetUnitNodes",nameof(ReserveNodes));
-                var accepted=AccessTools.GetDeclaredMethods(typeof(GroupChangerVM)).Single(m=>m.Name.EndsWith(".HandleAcceptChangeGroup"));
-                h.Patch(accepted,prefix:new HarmonyMethod(typeof(Combat),nameof(CaptureRequired)));
-                ready=true;
-                Main.Mod.Logger.Log("Combat party support loaded. Opt in separately in each save.");
-            }
-            catch(Exception e)
-            {
-                h.UnpatchAll(h.Id);
-                Main.Mod.Logger.Error("Combat party unavailable. "+e);
-            }
+            // Cabin recovery and queued portrait refreshes share the turn lifecycle.
+            // Neither requires the reserve admission, quest or occupancy hooks.
+            ready=Main.TryGroup("expandedretinue.turns",Turns,Main.Mod.Logger.Log,Main.Mod.Logger.Error) &&
+                  Main.TryGroup("expandedretinue.combat",Reserves,Main.Mod.Logger.Log,Main.Mod.Logger.Error);
+        }
+        static void Add(Harmony h,Type t,string method,string hook,bool after=false)
+        {
+            var target=AccessTools.DeclaredMethod(t,method) ?? throw new MissingMethodException(t.Name,method);
+            var patch=new HarmonyMethod(typeof(Combat),hook);
+            if(after) h.Patch(target,postfix:patch); else h.Patch(target,prefix:patch);
+        }
+        static void Turns(Harmony h)
+        {
+            Add(h,typeof(TurnController),"EnterTb",nameof(Enter));
+            Add(h,typeof(TurnController),"OnAreaBeginUnloading",nameof(Unload));
+            Add(h,typeof(TurnController),"OnAreaDidLoad",nameof(Loaded),true);
+            Add(h,typeof(TurnController),"Tick",nameof(Tick));
+        }
+        static void Reserves(Harmony h)
+        {
+            Add(h,typeof(UnitCombatJoinController),"CanJoinCombat",nameof(Eligible),true);
+            Add(h,typeof(UnitCombatJoinController),"ShouldStartCombat",nameof(Detect),true);
+            Add(h,typeof(PartUnitCombatState),"JoinCombat",nameof(Join));
+            Add(h,typeof(TurnController),"ExitTb",nameof(Exit),true);
+            Add(h,typeof(CustomGridNodeController),"GetUnitNodes",nameof(ReserveNodes));
+            var accepted=AccessTools.GetDeclaredMethods(typeof(GroupChangerVM)).Single(m=>m.Name.EndsWith(".HandleAcceptChangeGroup"));
+            h.Patch(accepted,prefix:new HarmonyMethod(typeof(Combat),nameof(CaptureRequired)));
         }
 
         static void Warn(Exception e)
@@ -115,7 +114,7 @@ namespace ExpandedRetinue
                     !u.IsPet && ___RequiredUnits.Contains(u.Blueprint)).Select(r=>r.Id).Distinct().ToArray();
                 if(ids.Length==0) settings.Remove(RequiredKey);
                 else settings[RequiredKey]="\n"+string.Join("\n",ids)+"\n";
-                Main.Trace("Party picker required "+ids.Length+" characters.");
+                if(Main.S.DebugLog) Main.Trace("Party picker required "+ids.Length+" characters.");
             }
             catch(Exception e) { Warn(e); }
         }
@@ -245,7 +244,7 @@ namespace ExpandedRetinue
                 var blocker=unit.MovementAgent?.Blocker;
                 if(blocker==null || !blocker.IsBlocking || !ReferenceEquals(blocker.OwnerUnit,unit)) return;
                 blocker.Unblock();
-                if(reportedBlocker) return;
+                if(!Main.S.DebugLog || reportedBlocker) return;
                 reportedBlocker=true;
                 Main.Trace($"Reserve grid: renewed blocker for {unit.CharacterName}, blocking after removal={blocker.IsBlocking}.");
             }
@@ -271,7 +270,7 @@ namespace ExpandedRetinue
                     view.MarkRenderersAndCollidersAreUpdated();
                     if(Main.S.DebugLog) TraceEquipment(view,"requested");
                 }
-                else if(refresh.Check(now) && Main.S.DebugLog) TraceEquipment(view,"after");
+                else if(Main.S.DebugLog && refresh.Check(now)) TraceEquipment(view,"after");
             }
             void TraceEquipment(Kingmaker.View.EntityViewBase view,string stage)
             {
@@ -292,7 +291,7 @@ namespace ExpandedRetinue
                     if(!manager.NodeContainsAnyExcept(node,blocker)) continue;
                     var old=unit.Position;
                     UnitHelper.SnapToGrid(unit);
-                    Main.Trace($"Reserve grid: occupied return tile for {unit.CharacterName}, {old} -> {unit.Position}.");
+                    if(Main.S.DebugLog) Main.Trace($"Reserve grid: occupied return tile for {unit.CharacterName}, {old} -> {unit.Position}.");
                     break;
                 }
             }
@@ -317,16 +316,16 @@ namespace ExpandedRetinue
                 bool drawn=unit.Body?.InCombatVisual==true;
                 if(!ShouldSheathe(enteredDrawn,drawn,unit.IsInCombat,scripted,visual?.GuardCount??0))
                 {
-                    Main.Trace($"Reserve stance {unit.CharacterName} unchanged: drawn={drawn}, combat={unit.IsInCombat}, scripted={scripted}, requests={visual?.GuardCount}.");
+                    if(Main.S.DebugLog) Main.Trace($"Reserve stance {unit.CharacterName} unchanged: drawn={drawn}, combat={unit.IsInCombat}, scripted={scripted}, requests={visual?.GuardCount}.");
                     return;
                 }
                 hands.SetCombatVisualState(inCombat:false,persistent:true);
-                Main.Trace($"Reserve stance {unit.CharacterName}: visual requests remaining={visual.GuardCount}.");
+                if(Main.S.DebugLog) Main.Trace($"Reserve stance {unit.CharacterName}: visual requests remaining={visual.GuardCount}.");
             }
         }
         static void Sync(bool active)
         {
-            if(busy) return;
+            if(!ready || busy) return;
             busy=true;
             bool changed=false;
             bool ending=!active && !unloading;
@@ -359,7 +358,7 @@ namespace ExpandedRetinue
                         catch(Exception e) { Main.Trace("Reserve stance skipped: "+e.Message); }
                     }
                 }
-                if(release.Count>0) Main.Trace("Restored "+release.Count+" reserve units.");
+                if(Main.S.DebugLog && release.Count>0) Main.Trace("Restored "+release.Count+" reserve units.");
                 release.Clear();
                 if(!active) return;
                 int before=held.Count;
@@ -370,7 +369,7 @@ namespace ExpandedRetinue
                     try { state.Apply(); held.Add(u,state); changed=true; }
                     catch(Exception e) { state.Undo(); Warn(e); }
                 }
-                if(held.Count!=before) Main.Trace("Combat reserves including pets: "+held.Count);
+                if(Main.S.DebugLog && held.Count!=before) Main.Trace("Combat reserves including pets: "+held.Count);
             }
             catch(Exception e) { Warn(e); }
             finally
@@ -389,6 +388,7 @@ namespace ExpandedRetinue
         static void Loaded()
         {
             unloading=false;
+            if(!ready) return;
             try
             {
                 var game=Game.Instance;
@@ -399,8 +399,8 @@ namespace ExpandedRetinue
         }
         static void Tick(TurnController __instance)
         {
-            if(!ready || unloading || busy) return;
-            if(__instance.TurnBasedModeActive || held.Count!=0) Sync(__instance.TurnBasedModeActive);
+            if(unloading || busy) return;
+            if(ready && (__instance.TurnBasedModeActive || held.Count!=0)) Sync(__instance.TurnBasedModeActive);
             if(__instance.TurnBasedModeActive) Mastiffs.ObserveCombat(Game.Instance);
             Portraits.RefreshIfNeeded();
         }
