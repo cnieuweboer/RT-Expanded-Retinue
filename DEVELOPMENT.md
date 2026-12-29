@@ -1,12 +1,12 @@
 # Expanded Retinue development
 
-Version 0.3.32 passed offline tests against Rogue Trader PC 1.7.2.2549. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.4.1 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered the PC formation editor, save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
 ## Build and verification
 
-Run from the project root with a .NET SDK and Unity Mod Manager installed. Adjust the example path for the local Steam library.
+Run from the project root with PowerShell 7, a .NET SDK and Unity Mod Manager installed. Adjust the example path for the local Steam library.
 
 ```powershell
 $game = 'C:\Users\Public\Games\Steam\steamapps\common\Warhammer 40,000 Rogue Trader'
@@ -26,7 +26,21 @@ Pass `-UMM` to [build.ps1](src/build.ps1) for a custom loader directory. [verify
 
 **0.3.32** `SelectOptional` logs the roster source. Confirmed and Previous preserve multiple Navigators. Only Default (no remembered roster and at most one previous unit) limits optional Navigators, counting mandatory ones first. Playable X 1.2.1 bypassed manual admission with a hardcoded six when allowing multiple Navigators. Its 1.2.2 transpiler replaces only the Navigator check in `GroupChangerVM.CanMoveCharacterFromRemoteToParty`. Keep roster restoration independent of that mod. For live verification, confirm two Navigators, reopen the picker and check both remain selected across a reload.
 
-**Inspected** [`Main.cs`](src/Main.cs), [`Recruitment.cs`](src/Recruitment.cs) and [`Formations.cs`](src/Formations.cs). Party size includes RT, default 12, range 6–24. Over 16 experimental since 0.3.24. Formation capacity 48 including pets. No corresponding increase to pet numbering or guaranteed cinematic capacity. Test lowered limits, forced recruits and existing formation layouts. Picker overflow and space reservation changed. The separate guard above five mandatory recruits and Act 3 quest logic stayed native. Extra diagnostic entries cannot establish every rescue path.
+**Inspected** [`Main.cs`](src/Main.cs), [`Recruitment.cs`](src/Recruitment.cs) and [Grid](src/Grid). Party size includes RT, default 12, range 6â€“24. Over 16 experimental since 0.3.24. Formation geometry tested through 48 positions. The editor uses directly controllable units. No corresponding increase to pet numbering or guaranteed cinematic capacity. Test lowered limits, forced recruits and existing formation layouts. Picker overflow and space reservation changed. The separate guard above five mandatory recruits and Act 3 quest logic stayed native. Extra diagnostic entries cannot establish every rescue path.
+
+### Dynamic Formation Grid (0.4.1)
+
+Integrated the user-supplied independent DynamicFormationGrid-0.4.0-source.zip (SHA256 976CBB085BEBB530205C34D0C7A38C93E0EA7EEEA303D385C8E5D626607DCEC6) in src/Grid, excluding its standalone adapter and manifest. The prior formation module and associated tests were removed. The host calls DynamicFormationGrid.Main.Install once. Never load the standalone version alongside this build. The geometry and native settings tests run through verify.ps1. Supply -Cecil with the path to Mono.Cecil.dll to check all 22 hook signatures.
+
+PartyFormationCustom stores coordinates. Binding.cs associates unit IDs with slots under DynamicFormationGrid.v1. plus the preset GUID in player settings. A legacy save cannot identify absent owners from coordinates alone. Test the first save with the usual party, reorder, remove and restore a companion, then reload. Reset should affect only the selected preset.
+
+**0.4.1** Keep native pet movement. FormationVM and UnitCommandsRunner.MoveSelectedUnitsToPointRT filter directly controllable units. The inspected mastiff, eagle, raven and servo-skull blueprints grant ForceAIControl. UnitPartPetOwner.StartFollowing uses UnitPartFollowUnit. Do not infer the formation roster from the portrait bar. The editor has no pet controls.
+
+Keep the v1 record layout for compatibility. Book.Decode consumes the retired fields without applying them. Book.Encode writes empty defaults. Never compact the slot list on load. Grid/Test.ps1 uses a 0.4.0 fixture with an absent ID and non-default fields. Regression checks cover old coordinates, reorder, edits, new arrivals, reload and returning units. Check both device layouts, snapped and precise movement, zoom, focus and Reset. Auto balances role rows above six. Fixed positions are virtual.
+
+**Observed on 0.4.1** A 13-character formation retained all 13 slot assignments across two different 11-character rosters. Both autosaves contained identical native position arrays. The player confirmed the positions after rejoining and after a main-menu reload. Controller input remains unverified.
+
+**Formation guides** On PC 1.7.2.2549 the editor's AreaBackgroundImage uses ModalWindow_HoloGrid. Its sibling AreaBackgroundImage (1) is the frame. FormationGuides samples the native sprite at runtime, using the center and repeating groups of four intervals (about 111 pixels of 512). The local origin and 23-unit pitch match FormationCharacterDragComponent. The viewport clips the artwork independently of the available drag area. Check the linked sprite in the debug log and test snapped drops near each edge after Fit, zoom and pan. Shift bypasses snapping.
 
 ### Portrait order and scrolling
 
@@ -64,7 +78,7 @@ Search GameLogFull.txt for `[PetRecovery]`. Correlate owner and pet IDs with ear
 
 ### Ladders and stairs
 
-**Inspected** [`BirdTraversal.cs`](src/BirdTraversal.cs) caps raven/eagle entry and exit at 0.75 s each. Uphill normalization is configurable, downhill bird timing is independent. [`Ascent.cs`](src/Ascent.cs) replaced fixed subtraction with a maximum uphill wait, default 1 s, 0.20–2.00 in 0.05 s steps or Off. Native general downhill spacing remains. **Observed** short and long ladder tests included 0.4 and 0.2 s. A lower-platform target explained one late raven. No proof this fixes intermittent mastiff stalls.
+**Inspected** [`BirdTraversal.cs`](src/BirdTraversal.cs) caps raven/eagle entry and exit at 0.75 s each. Uphill normalization is configurable, downhill bird timing is independent. [`Ascent.cs`](src/Ascent.cs) replaced fixed subtraction with a maximum uphill wait, default 1 s, 0.20â€“2.00 in 0.05 s steps or Off. Native general downhill spacing remains. **Observed** short and long ladder tests included 0.4 and 0.2 s. A lower-platform target explained one late raven. No proof this fixes intermittent mastiff stalls.
 
 ### Cutscene placement
 
@@ -78,11 +92,11 @@ In the cabin, disabling removes both the extra required-reinforcement rule and a
 
 ### The Lure first blast door (0.3.27)
 
-**Inspected** In `TheLure_FirstDoorClose` (`ee459c96db5f43018da96730b6f3775d`), the same track runs `CommandMoveParty` (`30df61a5209e476485e7eda4d805294f`) then `SwitchDoor` via command `704ddf63c9ba4e03b9a1b13161e00ec6`. In `lair4_mechanics.scenes`, the six AmbushDoorClose markers span Z 58.725–61.427. FinalBlastDoor (`044c91af-b674-4483-879e-2e3dcc5e49e4`) is at Z 62.775. Walkability while the door is open cannot tell which side remains accessible.
+**Inspected** In `TheLure_FirstDoorClose` (`ee459c96db5f43018da96730b6f3775d`), the same track runs `CommandMoveParty` (`30df61a5209e476485e7eda4d805294f`) then `SwitchDoor` via command `704ddf63c9ba4e03b9a1b13161e00ec6`. In `lair4_mechanics.scenes`, the six AmbushDoorClose markers span Z 58.725â€“61.427. FinalBlastDoor (`044c91af-b674-4483-879e-2e3dcc5e49e4`) is at Z 62.775. Walkability while the door is open cannot tell which side remains accessible.
 
-**Observed on 0.3.26** After a mastiff idle interruption, the resumed walk assigned six of seven extras to Z 62.78–66.83. Check the last batch on replay. The 0.3.27 rule matches both IDs, tries the flanks and then the room ahead, checks snapped coordinates and falls back to the original marker. Keep normal completion, followers and door timing native.
+**Observed on 0.3.26** After a mastiff idle interruption, the resumed walk assigned six of seven extras to Z 62.78â€“66.83. Check the last batch on replay. The 0.3.27 rule matches both IDs, tries the flanks and then the room ahead, checks snapped coordinates and falls back to the original marker. Keep normal completion, followers and door timing native.
 
-**Observed on 0.3.27** A 13-character replay included a pause for the raven and eagle. Both passes kept the six scripted targets and assigned all seven extras inside the room. The resumed walk placed extras at Z 56.03–57.38. The player confirmed everyone made it through. Skipping remains unverified.
+**Observed on 0.3.27** A 13-character replay included a pause for the raven and eagle. Both passes kept the six scripted targets and assigned all seven extras inside the room. The resumed walk placed extras at Z 56.03â€“57.38. The player confirmed everyone made it through. Skipping remains unverified.
 
 **Offline** `VerifyFirstDoor` checks scope, unsafe rows and 22 geometrically distinct candidates. Actual navigation and occupancy can reduce capacity. Replay normally and with skip from before the trigger. Compare `TheLure_FirstDoorClose targets:` with actual positions after closure, including pets and any reissued walk. Confirm the full team can move onward.
 

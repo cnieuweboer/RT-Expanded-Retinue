@@ -1,8 +1,22 @@
-EXPANDED RETINUE  0.3.32
+EXPANDED RETINUE  0.4.1
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.4.1
+
+Pets use the game's normal following behaviour. Removed the manual pet
+placement option. Existing custom character positions are retained.
+
+NEW IN 0.4.0
+
+Dynamic Formation Grid replaces the formation editor changes. Supports
+mouse and gamepad, adaptive Auto rows and custom slots by character.
+Disable the standalone Dynamic Formation Grid before starting the game.
+
+Old saves have positions without identities. Check each custom preset
+with your usual party before editing or saving. Save to a fresh slot.
 
 NEW IN 0.3.32
 
@@ -192,8 +206,8 @@ scripted fight, include any companion the quest needs.
 
 FORMATIONS AND CUTSCENES
 
-Custom formations gain extra rows as needed. Auto wraps long rows. The
-formation limit is 48 units including pets. Groups above 20 total units
+Custom formations gain positions as needed. Auto balances long rows.
+The grid supports 48 positions. Groups above 20 total units
 have limited testing. Keep a separate save before trying large groups.
 
 Cutscene spacing and combat reserves are experimental. Some scenes may
@@ -212,7 +226,3 @@ Before removing the mod, finish combat, disable combat selection, reduce
 the active party to six or fewer and save in a new slot. Close the game.
 Uninstall through ModFinder RT or remove the ExpandedRetinue folder.
 Keep your pre-mod save as a fallback.
-
-Formation support was inspired by DarthParametric's Formation Fixer.
-https://github.com/DarthParametric/RT_Formation_Fixer
-

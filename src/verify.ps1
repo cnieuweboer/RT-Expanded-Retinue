@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Game)
+param([Parameter(Mandatory=$true)][string]$Game,[string]$Cecil)
 $ErrorActionPreference='Stop'
 $managed=Join-Path $Game 'WH40KRT_Data\Managed'
 $sdk=dotnet --list-sdks | Select-Object -Last 1
@@ -23,3 +23,12 @@ try {
 if($LASTEXITCODE) {throw 'Mastiff tests failed'}
 & "$test\Verify.exe" $managed $test $pkg
 if($LASTEXITCODE) {throw 'Verification failed'}
+$dll=Join-Path $pkg 'ExpandedRetinue.dll'
+foreach($check in 'Test','SettingsTest'){
+    & pwsh -NoProfile -File "$PSScriptRoot/Grid/$check.ps1" -Managed $managed -Dll $dll
+    if($LASTEXITCODE){throw "Formation $check failed"}
+}
+if($Cecil){
+    & pwsh -NoProfile -File "$PSScriptRoot/Grid/Verify.ps1" -Managed $managed -Dll $dll -Cecil $Cecil
+    if($LASTEXITCODE){throw 'Formation hook verification failed'}
+}

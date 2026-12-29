@@ -1,10 +1,10 @@
-# Expanded Retinue 0.3.32
+# Expanded Retinue 0.4.1
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.3.32 passed offline tests against Rogue Trader PC 1.7.2.2549. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.4.1 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered the PC formation editor, save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -14,7 +14,7 @@ Close Rogue Trader. Extract the ExpandedRetinue folder into the game's UnityModM
 
     %USERPROFILE%\AppData\LocalLow\Owlcat Games\Warhammer 40000 Rogue Trader\UnityModManager\ExpandedRetinue
 
-Disable More Party Slots RT, separate formation expanders and any other mod that patches the party limit. Expanded Retinue includes its own formation implementation inspired by the documented features of [DarthParametric's Formation Fixer](https://github.com/DarthParametric/RT_Formation_Fixer). No separate download is needed. When upgrading, replace the DLL, Info.json and README.md with the game closed. Leave Settings.xml in place.
+Disable More Party Slots RT, separate formation expanders and any other mod that patches the party limit. Dynamic Formation Grid is built in. Disable any standalone copy before launching. When upgrading, replace the DLL, Info.json and README.md with the game closed. Leave Settings.xml in place.
 
 ## Recruitment and Act 3
 
@@ -47,9 +47,13 @@ Under Movement, **Normalize bird animation speed for ascending stairs** is on by
 
 ## Large formations
 
-The party limit is adjustable from 6 to 24 selectable characters including the Rogue Trader. The default is 12. Limits above 16 are experimental. Modded companions have not been tested in-game. The formation supports up to 48 total units including pets. When a preset runs out of positions, the mod adds rows behind your existing layout. Custom positions remain editable and use the game's own save data. Restore to Default still replaces your edits. Auto keeps the game's role assignments and wraps long lines at six units. The editor fits larger groups in the available space and adjusts mouse and controller drag limits.
+The party limit is adjustable from 6 to 24 selectable characters including the Rogue Trader. The default is 12. Limits above 16 are experimental. Modded companions have not been tested in-game. The grid accommodates 48 positions. The editor uses the game’s directly controllable roster. Pets follow their owners through the game’s own movement system. Auto keeps the game's role assignments and balances crowded rows. Fixed and custom presets gain extra positions as needed.
 
-Start with 13 total units, including pets. Try both Auto and a custom preset. Move the last portrait, close and reopen the editor, save, reload, and change areas. Check that the added unit has its own position in open terrain. Narrow passages and scripted scenes can still compress the group. The installed game's area-entry and walking buffers are sized from the group count. Live transitions with 21 to 48 units remain unverified. Keep a separate save before trying them.
+On PC, drag to move, hold Shift for precise positioning, scroll to zoom and drag empty space to pan. Fit shows the full formation. On gamepad, Confirm cycles portraits.
+
+**Upgrading an existing save** — Version 0.4.1 reads the character assignments from 0.4.0. Older saves have coordinates without character IDs. For those saves, assemble your usual roster and check each Custom preset before its first edit or save. Save in a new slot with that preset active. Returning units then keep their assigned positions despite roster changes. Reset clears that preset’s positions, including absent characters.
+
+Start with seven or more controllable characters. Try both Auto and a custom preset. Move the last portrait, close and reopen the editor, save, reload, and change areas. Check that the added unit has its own position in open terrain. Narrow passages and scripted scenes can still compress the group. The installed game's area-entry and walking buffers are sized from the group count. Live transitions with 21 to 48 units remain unverified. Keep a separate save before trying them.
 
 ## Combat party
 
@@ -109,7 +113,7 @@ When the game marks the party as boarding a platform in the same or following st
 
 Under Cutscenes, enable **Separate overlapping extras in cutscenes** to show the row size and spacing controls. Spacing is in meters, adjustable from 1.2 to 2.5 in 0.1 increments.
 
-Both logging options are under Troubleshooting. Diagnostics start enabled. Search for ExpandedRetinue in the game's GameLogFull.txt, one directory above UnityModManager. The startup messages should report party patches, movement and teleport patches, and formation support for 32 units. If formation support failed, stay within 12 total units. For a missed scene, keep the lines around the event before relaunching, the area, quest, party size, whether you skipped, and a screenshot if possible. No matching placement lines is useful information too.
+Both logging options are under Troubleshooting. Diagnostics start enabled. Search for ExpandedRetinue in the game's GameLogFull.txt, one directory above UnityModManager. The startup messages should report party patches, movement and teleport patches, and Dynamic Formation Grid initialization for native PC and gamepad views. If formation support failed, stay within 12 total units. For a missed scene, keep the lines around the event before relaunching, the area, quest, party size, whether you skipped, and a screenshot if possible. No matching placement lines is useful information too.
 
 ## Remove
 
@@ -118,4 +122,3 @@ Finish combat, disable combat selection, return to six or fewer characters, forg
 ## Source build
 
 With a .NET SDK installed, run the included build.ps1 from the source archive, passing -Game followed by the path to the folder containing WH40KRT.exe. Use -UMM for an alternate UnityModManager folder. The DLL is compiled against the local game and manager. The script writes the mod folder under package. Verify.cs is an offline test harness for the assembly hooks, roster rules and geometry. No game binaries are distributed.
-

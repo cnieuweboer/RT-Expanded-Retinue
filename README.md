@@ -4,11 +4,11 @@ Expanded Retinue is a single-player Unity Mod Manager mod for Warhammer 40,000 R
 
 [Download on Nexus Mods](https://www.nexusmods.com/warhammer40kroguetrader/mods/795) · [Installation, settings and troubleshooting](src/README.md) · [Changelog](src/README.txt)
 
-Party limits above 16 are experimental. Formations support up to 48 units including pets. Modded companions have not been tested in-game.
+Party limits above 16 are experimental. Custom formations remember positions by character. The editor uses the directly controllable roster. Modded companions have not been tested in-game.
 
 ## Build and test
 
-Version 0.3.32 passed offline tests against Rogue Trader PC 1.7.2.2549. Restoring multiple Navigators still needs in-game verification. Install a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
+Version 0.4.1 passed offline tests on Rogue Trader PC 1.7.2.2549. In-game tests covered the PC formation editor, save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Install PowerShell 7, a .NET SDK and Unity Mod Manager for Rogue Trader. From the repository root, run these commands in PowerShell, replacing the example path with the folder containing `WH40KRT.exe`.
 
 ```powershell
 $game = 'D:\Games\Warhammer 40,000 Rogue Trader'

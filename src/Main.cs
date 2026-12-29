@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.3.32.0")]
+[assembly: AssemblyVersion("0.4.1.0")]
 
 namespace ExpandedRetinue
 {
@@ -73,9 +73,11 @@ namespace ExpandedRetinue
                 try { Lacerax.Listen(); }
                 catch(Exception e) { entry.Logger.Error("Lacerax pet visibility unavailable. "+e); }
             }
-            var fh = new Harmony("expandedretinue.formations");
-            try { Formations.Install(fh); formations=true; entry.Logger.Log($"Formation support loaded for {Formations.Capacity} units including pets."); }
-            catch(Exception e) { entry.Logger.Error("Formation support unavailable. " + e); fh.UnpatchAll(fh.Id); }
+            try
+            {
+                formations=DynamicFormationGrid.Main.Install(entry.Info.Id,entry.Logger.Log,entry.Logger.Error);
+            }
+            catch(Exception e) { entry.Logger.Error("Formation support unavailable. " + e); }
             var birds = new Harmony("expandedretinue.birdtraversal");
             try { BirdTraversal.Install(birds); birdTiming=true; entry.Logger.Log($"Bird traversal timing loaded. Normalize ascent={S.NormalizeBirdAscent}."); }
             catch(Exception e) { birds.UnpatchAll(birds.Id); entry.Logger.Error("Bird traversal timing unavailable. " + e); }
@@ -102,7 +104,7 @@ namespace ExpandedRetinue
         {
             S.Expand = GUILayout.Toggle(S.Expand,"Expand party size");
             if (S.Expand) S.Maximum = Slider(PartyLabel(S.Maximum),S.Maximum,6,PartyCapacity);
-            GUILayout.Label(formations ? $"Formation capacity is {Formations.Capacity} including pets." : "Formation support unavailable. Stay at 12 units including pets.");
+            if(!formations) GUILayout.Label("Formation support unavailable. Stay at 12 units including pets.");
             S.Remember = GUILayout.Toggle(S.Remember,"Remember the last confirmed party");
             if (S.Remember) S.Persist = GUILayout.Toggle(S.Persist,"Keep roster in each game save");
             Combat.Draw();

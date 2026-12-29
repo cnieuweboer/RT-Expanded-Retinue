@@ -280,36 +280,7 @@ class Verify {
             var pts=((IEnumerable<Vector3>)scenes.GetMethod("Candidates",Flags).Invoke(null,new object[]{Vector3.zero,Vector3.forward,1.5f,width})).ToList();
             if(pts.Distinct().Count()!=width*4 || pts.Any(v=>v.z>=0) || Math.Abs(pts.Average(v=>v.x))>0.01) throw new Exception("Row geometry");
         }
-        Console.WriteLine("Cap and formation geometry passed.");
-        var f=asm.GetType("ExpandedRetinue.Formations");
-        var custom=code.GetType("Kingmaker.Formations.PartyFormationCustom");
-        var field=custom.GetField("m_Positions",BindingFlags.NonPublic|BindingFlags.Instance);
-        foreach(int count in new[]{0,6,12,13,16,19,20,23,24,25,31,32,33,47,48,49})
-        foreach(float scale in new[]{0.5f,1f,2f}) {
-            var old=Enumerable.Range(0,count).Select(i=>new Vector2(i%4+0.125f,-(i/4))).ToArray();
-            var obj=Activator.CreateInstance(custom,new object[]{old});
-            f.GetMethod("Grow",Flags).Invoke(null,new object[]{obj,scale});
-            var grown=(Vector2[])field.GetValue(obj);
-            if(grown.Length!=Math.Max(count,48) || grown.Distinct().Count()!=grown.Length ||
-               !grown.Take(count).SequenceEqual(old)) throw new Exception("Saved offsets");
-            grown[22]=new Vector2(18.5f,-20.5f);
-            f.GetMethod("Grow",Flags).Invoke(null,new object[]{obj,scale});
-            if(field.GetValue(obj)!=grown || grown[22].x!=18.5f) throw new Exception("Lost edit");
-        }
-        for(int n=7;n<=48;n++) for(int split=1;split<n;split++){
-            var old=Enumerable.Range(0,n).Select(i=>new Vector2(i,i==0?0:i<split?-2:-4)).ToArray();
-            var result=(Vector2[])f.GetMethod("Wrap",Flags).Invoke(null,new object[]{old,1.7f,2f});
-            if(result.Distinct().Count()!=n || result[0]!=old[0] || result.GroupBy(v=>v.y).Any(g=>g.Count()>6)
-               || !result.Select(v=>v.y).SequenceEqual(result.Select(v=>v.y).OrderByDescending(y=>y))) throw new Exception("Auto roles");
-        }
-        var size=new Vector2(350,370);
-        foreach(var extent in new[]{new Vector2(120,200),new Vector2(880,120),new Vector2(300,920)}){
-            var zoom=(float)f.GetMethod("Zoom",Flags).Invoke(null,new object[]{size,extent});
-            if(zoom<=0 || (extent.x+84)*zoom>351 || (extent.y+84)*zoom>371) throw new Exception("Panel fit");
-        }
-        var view=code.GetType("Kingmaker.Code.UI.MVVM.View.Formation.Base.FormationCharacterBaseView");
-        Check(f,"KeepOffsets",AccessTools.DeclaredMethod(view,"SetupPosition"),2);
-        Console.WriteLine("48-slot custom formations, saved edits, Auto wrapping and panel fit passed.");
+        Console.WriteLine("Cap and cutscene geometry passed.");
     }
     static void VerifyReserveRefresh(Assembly asm,Type hold,Type combat) {
         var type=asm.GetType("ExpandedRetinue.Combat+ReserveRefresh",true);
