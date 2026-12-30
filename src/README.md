@@ -1,10 +1,10 @@
-# Expanded Retinue 0.4.5
+# Expanded Retinue 0.4.6
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
 ## Compatibility
 
-Version 0.4.5 passed offline tests on Rogue Trader PC 1.7.2.2549. Both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.4.6 passed offline tests on Rogue Trader PC 1.7.2.2549. In repeated in-game tests, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -62,6 +62,8 @@ On PC, drag to move, hold Shift for precise positioning, scroll to zoom and drag
 Start with seven or more controllable characters. Try both Auto and a custom preset. Move the last portrait, close and reopen the editor, save, reload, and change areas. Check that the added unit has its own position in open terrain. Narrow passages and scripted scenes can still compress the group. The installed game's area-entry and walking buffers are sized from the group count. Live transitions with 21 to 48 units remain unverified. Keep a separate save before trying them.
 
 ## Combat party
+
+Random party effects such as Challenge Issued and Tactical Analyser now skip companions and pets held in reserve. Quest-required companions who join combat remain eligible.
 
 With special cutscene handling enabled, **Always include quest-locked companions in combat** also applies to arriving reinforcements and their pets in the cabin ambush. The game still decides who arrives each round. If either setting is disabled, a round assigned to a reserve can pass without a visible arrival. The exception ends when you leave this encounter and never changes your saved combat roster.
 

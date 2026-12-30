@@ -11,6 +11,7 @@ using Kingmaker.Controllers.TurnBased;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.CountingGuard;
 using Kingmaker.View.Equipment;
@@ -38,6 +39,17 @@ namespace ExpandedRetinue
             // Neither requires the reserve admission, quest or occupancy hooks.
             ready=Main.TryGroup("expandedretinue.turns",Turns,Main.Mod.Logger.Log,Main.Mod.Logger.Error) &&
                   Main.TryGroup("expandedretinue.combat",Reserves,Main.Mod.Logger.Log,Main.Mod.Logger.Error);
+            if(ready)
+                Main.TryGroup("expandedretinue.randomtargets",
+                    h=>Add(h,typeof(ContextActionOnAllUnitsInCombat),"FilterTargetsByStat",nameof(FilterRandomParty)),
+                    Main.Mod.Logger.Log,Main.Mod.Logger.Error);
+        }
+        // RunAction passes its private candidate copy here even with StatFilter.None.
+        // Keep the native stat comparison, empty-list handling and single random draw.
+        static void FilterRandomParty(ContextActionOnAllUnitsInCombat __instance,List<BaseUnitEntity> __0)
+        {
+            if(__instance.OnlyParty && __instance.ActionsOnRandomTarget && HasReserves)
+                __0.RemoveAll(IsHeld);
         }
         static void Add(Harmony h,Type t,string method,string hook,bool after=false)
         {

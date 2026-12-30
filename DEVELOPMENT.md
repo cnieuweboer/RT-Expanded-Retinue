@@ -1,6 +1,6 @@
 # Expanded Retinue development
 
-Version 0.4.5 passed offline tests on Rogue Trader PC 1.7.2.2549. Both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.4.6 passed offline tests on Rogue Trader PC 1.7.2.2549. In repeated in-game tests, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
@@ -49,6 +49,14 @@ Keep the v1 record layout for compatibility. Book.Decode consumes the retired fi
 ### Combat exclusions
 
 **Inspected and replayed** [`Combat.cs`](src/Combat.cs). Keep pets with owners, protect RT, leave unrelated story NPCs alone, restore automatically. Quest override defaults on. `RE_Unique_SoloStart` (`a202470659314ddaa19acbab848e675a`) treats scripted arrivals as required while applicable. Round 3 arrivals and ordinary exclusions in the next fight were observed. Test both override states. Janus exposed separate stuck weapon poses and invisible blockers. Check empty tiles, end-of-fight sheathing and unloading. CompanionAI's `CombatAPI.GetAllies()` is a possible integration point for IsIgnoredByCombat. No guarantee that external versions honor it.
+
+### Random party targeting (0.4.6)
+
+**Inspected** In PC 1.7.2.2549, `ContextActionOnAllUnitsInCombat.RunAction` copies Party or PartyAndPets directly for OnlyParty, bypassing normal combat and untargetable checks. It calls FilterTargetsByStat even for None, then checks for an empty list before drawing. The independent `expandedretinue.randomtargets` prefix removes actual holds from that copy before stat filtering only for random party draws. Keep group grants and cleanup intact. The template has ten matching actions across six VC2 mercenaries, two FW True Governor blueprints and Tactical Analyser (two draws). Prefect accusations use AI targeting and the cannon uses OnlyParty=false.
+
+**Observed in 0.4.6** The log showed the random targeting hook loaded and Lavinia, Kibellah and Abelard in the opening initiative. The player confirmed Teamwork on both companions across repeated attempts. The logs do not show the actual candidate lists or draws.
+
+**Live checks pending** Check At Gunpoint timing against reserve holds, retarget after unconsciousness, and challenge rounds with fewer than six active characters. Check that quest overrides stay eligible and that the cannon resolves normally.
 
 ### Reserve equipment refresh (0.3.31)
 

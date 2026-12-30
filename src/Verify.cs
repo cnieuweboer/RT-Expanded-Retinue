@@ -150,6 +150,7 @@ class Verify {
             throw new Exception("Grid, blocker or return tile hook");
         Console.WriteLine("Reserve grid cache target, empty footprint, inactive bypass and return tile calls passed.");
         VerifyReserveRefresh(asm,hold,combat);
+        VerifyRandomParty(code,combat);
         var sheathe=(Func<bool,bool,bool,bool,int,bool>)combat.GetMethod("ShouldSheathe",Flags)
             .CreateDelegate(typeof(Func<bool,bool,bool,bool,int,bool>));
         for(int mask=0;mask<16;mask++) for(int requests=0;requests<=3;requests++)
@@ -342,6 +343,44 @@ class Verify {
             if(!groups.SequenceEqual(expected) || (bool)pending.GetValue(settings)) throw new Exception("Diagnostic groups "+enabled);
         }
         Console.WriteLine("Diagnostic defaults, legacy XML, settings round trip, restart-only changes and optional patch groups passed.");
+    }
+    static void VerifyRandomParty(Assembly code,Type combat) {
+        var action=code.GetType("Kingmaker.UnitLogic.Mechanics.Actions.ContextActionOnAllUnitsInCombat",true);
+        var filter=AccessTools.DeclaredMethod(action,"FilterTargetsByStat");
+        var hook=combat.GetMethod("FilterRandomParty",Flags);
+        var listType=filter.GetParameters().Single().ParameterType;
+        var list=(IList)Activator.CreateInstance(listType);
+        var instructions=PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(action,"RunAction"));
+        int call=instructions.FindIndex(i=>i.Calls(filter));
+        int draw=instructions.FindIndex(i=>(i.operand as MethodInfo)?.Name=="Random");
+        if(call<0 || draw<=call || filter.IsStatic || hook.GetParameters()[1].ParameterType!=listType)
+            throw new Exception("Random party filter must precede the native draw");
+        var instance=System.Runtime.Serialization.FormatterServices.GetUninitializedObject(action);
+        var held=(IDictionary)combat.GetField("held",Flags).GetValue(null);
+        var unitType=code.GetType("Kingmaker.EntitySystem.Entities.UnitEntity",true);
+        object Unit()=>System.Runtime.Serialization.FormatterServices.GetUninitializedObject(unitType);
+        var first=Unit(); var reserve=Unit(); var pet=Unit(); var last=Unit();
+        void Check(bool party,bool random,object[] input,params object[] expected) {
+            action.GetField("OnlyParty").SetValue(instance,party);
+            action.GetField("ActionsOnRandomTarget").SetValue(instance,random);
+            list.Clear();
+            foreach(var item in input) list.Add(item);
+            hook.Invoke(null,new object[]{instance,list});
+            if(!list.Cast<object>().SequenceEqual(expected)) throw new Exception("Unexpected party candidates");
+        }
+        var all=new[]{first,reserve,pet,last};
+        Check(true,true,all,all);
+        try {
+            held.Add(reserve,null); held.Add(pet,null);
+            Check(false,false,all,all);
+            Check(false,true,all,all);
+            Check(true,false,all,all);
+            Check(true,true,all,first,last);
+            Check(true,true,new[]{reserve,pet});
+            held.Remove(reserve);
+            Check(true,true,all,first,reserve,last);
+        } finally { held.Clear(); }
+        Console.WriteLine("Random party filter, order, held pets, empty pool and native draw order passed.");
     }
     static void VerifyReserveRefresh(Assembly asm,Type hold,Type combat) {
         var type=asm.GetType("ExpandedRetinue.Combat+ReserveRefresh",true);
