@@ -15,4 +15,4 @@ try {
 dotnet $csc -nologo -noconfig -nostdlib -optimize+ -deterministic -target:library "-out:$out\ExpandedRetinue.dll" @refs "-r:$UMM\UnityModManager.dll" "$PSScriptRoot\Main.cs" "$PSScriptRoot\Scenes.cs" "$PSScriptRoot\Lacerax.cs" @grid "$PSScriptRoot\Combat.cs" "$PSScriptRoot\Mastiffs.cs" "$PSScriptRoot\BirdTraversal.cs" "$PSScriptRoot\Ascent.cs" "$PSScriptRoot\Recruitment.cs" "$PSScriptRoot\Portraits.cs" "$PSScriptRoot\Banters.cs" "$PSScriptRoot\BanterLists.cs"
 } finally { Pop-Location }
 if ($LASTEXITCODE) {throw 'Compilation failed'}
-Copy-Item "$PSScriptRoot\Info.json","$PSScriptRoot\README.md","$PSScriptRoot\README.txt" -Destination $out
+Copy-Item "$PSScriptRoot\Info.json","$PSScriptRoot\README.md","$PSScriptRoot\README.txt","$PSScriptRoot\COMPATIBILITY.md" -Destination $out

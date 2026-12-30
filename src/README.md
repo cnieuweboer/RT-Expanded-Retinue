@@ -4,6 +4,8 @@ A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. K
 
 ## Compatibility
 
+See [Compatibility notes](COMPATIBILITY.md) for the patched methods, what they change and where other mods may overlap.
+
 Version 0.4.6 passed offline tests on Rogue Trader PC 1.7.2.2549. In repeated in-game tests, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install

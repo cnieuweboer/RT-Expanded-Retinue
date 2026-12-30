@@ -4,6 +4,8 @@ Expanded Retinue is a single-player Unity Mod Manager mod for Warhammer 40,000 R
 
 [Download on Nexus Mods](https://www.nexusmods.com/warhammer40kroguetrader/mods/795) · [Installation, settings and troubleshooting](src/README.md) · [Changelog](src/README.txt)
 
+[Compatibility notes and patched methods](src/COMPATIBILITY.md)
+
 Party limits above 16 are experimental. Custom formations remember positions by character. The editor uses the directly controllable roster. Modded companions have not been tested in-game.
 
 Under **Exploration**, enable **Play all eligible location-specific banters (experimental)** to hear additional conversations at ambient triggers. This option is off by default.
