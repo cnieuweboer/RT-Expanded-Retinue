@@ -1,8 +1,33 @@
-EXPANDED RETINUE  0.4.6
+EXPANDED RETINUE  0.4.7
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.4.7
+
+The controller HUD hides combat reserves. During deployment tap L1/R1
+or LB/RB to cycle across pages, including participating pets. The arrows
+indicate more portraits on either side. The HUD refreshes as units arrive.
+
+During exploration hold L2 or LT and use the D-pad to scroll through
+portraits. Tap L1/R1 or LB/RB while holding the trigger to move the
+focused portrait. Controller and mouse share the same saved order.
+The bridge selector retains the game's grouping.
+
+Combat portrait changes apply to scrolling and keyboard cycling for the
+current battle only. Exploration order returns after combat or a reload.
+
+Next and previous character shortcuts follow the reordered PC portrait
+bar across pages. They skip pets during exploration to prevent jumps and
+loops, and include selectable pets during deployment. Extended diagnostics
+can trace individual keyboard selection requests.
+
+Protect saved custom positions when the formation editor cannot identify
+a character. Improve cleanup if applying combat reserve flags fails.
+Reduce repeated reserve checks and log unexpected portrait and reserve
+errors once per operation even with extended diagnostics disabled.
+Existing settings and formation data need no conversion.
 
 NEW IN 0.4.6
 

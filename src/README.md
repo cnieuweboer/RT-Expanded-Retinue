@@ -1,4 +1,4 @@
-# Expanded Retinue 0.4.6
+# Expanded Retinue 0.4.7
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
@@ -6,7 +6,7 @@ A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. K
 
 See [Compatibility notes](COMPATIBILITY.md) for the patched methods, what they change and where other mods may overlap.
 
-Version 0.4.6 passed offline tests on Rogue Trader PC 1.7.2.2549. In repeated in-game tests, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.4.7 passed offline tests on Rogue Trader PC 1.7.2.2639. In-game tests covered keyboard and controller cycling, combat reserve visibility and controller portrait order across saves and reloads. Version 0.4.6 also loaded successfully on that build. In repeated 0.4.6 in-game tests on 1.7.2.2549, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -33,15 +33,19 @@ The mod does not change capture, rescue timing, quest objectives or spawning. Ke
 - **Recruit** shows recruitment attempts, picker requests, roster additions and removals, including temporary removals. Check the party size before and after the picker.
 - **Act3** shows selected story state transitions, Reunion objective events and area-load summaries when tracked states are active. A completed state alone does not prove a companion rejoined. Check the roster lines too.
 
-Select **Enable extended diagnostics** under Troubleshooting for recruitment and Act 3 events. Restart the game before reproducing the issue. Logs remain local. The mod does not write diagnostic data into saves.
+Select **Enable extended diagnostics** under Troubleshooting for keyboard and controller cycling, recruitment and Act 3 events. Restart the game before reproducing the issue. Logs remain local. The mod does not write diagnostic data into saves.
 
 ## Party portrait order
 
 Drag portraits into your preferred order on the standard PC bar, then save the game normally. The order includes off-screen portraits and follows that save across areas and reloads. Saves from earlier versions start with the game's order. Loading an older save restores its own preferences. The portrait setting is independent of remembered party selection, combat participation and formations.
 
-Absent companions keep their places for when they return. New faces appear after remembered ones. A pet's position belongs to its owner's pet slot, so a replacement pet inherits that slot. The bar uses the game's order in special sequences without the Rogue Trader. The controller interface, party selector and augmentation screen retain their original behaviour.
+Absent companions keep their places for when they return. New faces appear after remembered ones. A pet's position belongs to its owner's pet slot, so a replacement pet inherits that slot. The bar uses the game's order in special sequences without the Rogue Trader.
 
-To test, drag a portrait, save, change areas, reload that save, scroll right and back left, then select the Rogue Trader in the world and click the highlighted portrait. Check both actions select the same character. Repeat with a pet and its owner visible. With diagnostics enabled, search GameLogFull.txt for "Portraits swap", "Portraits drop" and "Portraits page". Each entry lists character names in visible order. Look for saved=True on a page or attach entry after loading. A mismatch count of zero means the portrait views report the expected units. After scrolling, the bar recalculates positions and checks them again after 0.25 seconds unless another drag or refresh begins. "Portraits settled" lists horizontal positions in local UI coordinates. "Portraits click" and "Portraits highlight" identify the units receiving input and selection events. The log cannot verify the rendered images.
+The controller HUD and exploration selector share the mouse portrait order. Hold L2 or LT and use the D-pad to focus a portrait. The row scrolls to keep it visible. While holding the trigger, tap L1/R1 or LB/RB to move that portrait. Release the trigger, then save normally to keep the order. The bridge selector keeps its native grouping. Inventory and augmentations keep their own layouts.
+
+The controller HUD hides reserves and their pets in combat. During preparation, tap L1/R1 or LB/RB to move through eligible units across pages. Arrows mark additional portraits beyond the displayed page. Extended diagnostics log controller requests under Pad #.
+
+To test, drag a portrait, save, change areas, reload that save, scroll right and back left, then select the Rogue Trader in the world and click the highlighted portrait. Check both actions select the same character. Repeat with a pet and its owner visible. With diagnostics enabled, search GameLogFull.txt for "Portraits swap", "Portraits drop" and "Portraits page". Each entry lists character names in visible order. Look for saved=True on a page or attach entry after loading. A mismatch count of zero means the portrait views report the expected units. After scrolling, the bar recalculates positions and checks them again after 0.25 seconds unless another drag or refresh begins. "Portraits settled" lists horizontal positions in local UI coordinates. "Portraits click" and "Portraits highlight" identify the units receiving input and selection events. For keyboard issues, search for "Cycle #" to compare the displayed slots, saved order, eligible units, selection attempts and final selection per key press. The log cannot verify the rendered images.
 
 ## Ascending stairs and ladders
 
@@ -77,7 +81,7 @@ The Rogue Trader always fights. Pets follow their owner automatically. **Rogue T
 
 The mod checks live party locks and permanent companion locks. It also records the required list from each confirmed normal party selection, including ground missions and recruitment prompts. The next confirmed selection replaces that list. Returning to a ship or capital area clears it. A picker-only requirement may therefore last beyond a quest objective, and one from before installation is unknown until another selection. A scripted scene that never marks a companion as required cannot be detected this way.
 
-During ground combat the standard PC portrait bar automatically omits companions and pets held in reserve. The remaining portraits keep their relative order. Scroll buttons use the visible count, and keyboard cycling skips reserves. Reordering the filtered bar does not replace your saved exploration order. The full bar returns when reserves are released. No extra setting is needed.
+During ground combat the standard PC portrait bar automatically omits companions and pets held in reserve. The remaining portraits keep their relative order. Scroll buttons use the visible count. Next Character and Previous Character follow the saved portrait order across pages in exploration and deployment. They skip reserves. During exploration they skip pets because selecting a pet redirects to its owner. During deployment they include selectable pets. Dragging during combat changes paging and keyboard order for that battle only. Ending combat or reloading a save discards those changes and restores your exploration order. The full bar returns when reserves are released. No extra setting is needed.
 
 Reserves stay on the exploration roster. During ground battles the mod blocks combat entry, temporarily hides reserves, marks them untargetable and updates their tile blockers. It releases those changes on combat exit and area unload. The setting is bypassed in space, in capital party mode, and when the original Rogue Trader is absent or replaced. Story guests outside the normal roster are left alone.
 
@@ -107,7 +111,7 @@ The button reactivates existing, absent pets set to follow their owners. It cann
 3. At the next party picker, check that the same eight are selected. Change one companion and cancel. Check again, then confirm a change, save and reload. The next ordinary picker should use the new group.
 4. Watch a cutscene with the larger group. Test both normal playback and skipping. Check that control returns and everyone can move afterward.
 
-The game assigns required characters first. The mod restores eligible optional companions up to the cap, with at most one Navigator. It does not force absent characters into the game or change the separate detachment picker. A confirmed ordinary selection replaces the remembered list. The game controls picker order. If a preference becomes stale, open Troubleshooting and click **Forget roster in current game**. This clears the remembered selection without changing your active party.
+The game assigns required characters first. The mod restores eligible optional companions up to the cap, including multiple Navigators from a confirmed or previous party. Automatically generated defaults retain the single-Navigator limit. Manual selection follows the game's rules and any changes made by other mods. It does not force absent characters into the game or change the separate detachment picker. A confirmed ordinary selection replaces the remembered list. The game controls picker order. If a preference becomes stale, open Troubleshooting and click **Forget roster in current game**. This clears the remembered selection without changing your active party.
 
 By default, the mod writes a newline-separated list of unit IDs under ExpandedRetinue.Roster.v1 in the game's existing per-save settings when a party is confirmed. No new game types are serialized. Turning off per-save memory keeps selections in memory and removes the stored preference on the next confirmation. Existing save files are untouched until the game saves.
 

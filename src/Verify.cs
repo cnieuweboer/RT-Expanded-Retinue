@@ -151,6 +151,7 @@ class Verify {
         Console.WriteLine("Reserve grid cache target, empty footprint, inactive bypass and return tile calls passed.");
         VerifyReserveRefresh(asm,hold,combat);
         VerifyRandomParty(code,combat);
+        VerifyReliability(asm,main,combat);
         var sheathe=(Func<bool,bool,bool,bool,int,bool>)combat.GetMethod("ShouldSheathe",Flags)
             .CreateDelegate(typeof(Func<bool,bool,bool,bool,int,bool>));
         for(int mask=0;mask<16;mask++) for(int requests=0;requests<=3;requests++)
@@ -166,7 +167,8 @@ class Verify {
         Console.WriteLine("Reserve weapon stance, active combat, scripted poses and stacked requests passed.");
         var ids=new HashSet<string>{"reserve","active-pet","guest","RT"};
         bool Ex(string u,string master,bool pet,bool normal=true,bool member=true,bool respect=true,bool required=false) =>
-            (bool)combat.GetMethod("Excluded",Flags).Invoke(null,new object[]{ids,u,master,pet,normal,member,respect,required});
+            normal && (bool)combat.GetMethod("SelectedReserve",Flags).Invoke(null,new object[]{ids,u,master,pet}) &&
+            (bool)combat.GetMethod("Excluded",Flags).Invoke(null,new object[]{member,respect,required});
         foreach(bool pet in new[]{true,false}) {
             string who=pet?"pet":"reserve";
             if(!Ex(who,"reserve",pet) || Ex(who,"reserve",pet,required:true) ||
@@ -213,6 +215,10 @@ class Verify {
         bool Listed(string s,string id) => (bool)combat.GetMethod("InRequiredList",Flags).Invoke(null,new object[]{s,id});
         if(!Listed("\na\nbb\n","bb") || Listed("\na\nbb\n","b") || Listed(null,"a") || Listed("\na\n","bb"))
             throw new Exception("Picker requirement boundary");
+        if(!Listed("\na\nbb\n","a") || Listed("\nx\n","a") || !Listed("\nx\n","x") ||
+           Listed(null,"x") || Listed("x","x") || Listed("\nx","x") || Listed("x\n","x") ||
+           !Listed("\nx\n","x") || Listed("\nx\n","X") || Listed("\n\n",""))
+            throw new Exception("Picker cache replacement, removal or ID boundaries");
         var requiredField=AccessTools.Field(vm,"RequiredUnits");
         if(requiredField==null || requiredField.FieldType!=combat.GetMethod("CaptureRequired",Flags).GetParameters()[1].ParameterType ||
             AccessTools.Method(code.GetType("Kingmaker.UnitLogic.Parts.PartPartyLock"),"IsLocked")==null)
@@ -326,7 +332,7 @@ class Verify {
             var migrated=xml.Deserialize(new StringReader(oldXml));
             if((bool)extended.GetValue(migrated)!=enabled) throw new Exception("Retired toggle changed diagnostics");
             extended.SetValue(settings,enabled);
-            var expected=enabled ? new[]{"portraitLog","recruitmentLog","recoveryLog"} : new string[0];
+            var expected=enabled ? new[]{"portraitLog","keyboardLog","controllerLog","recruitmentLog","recoveryLog"} : new string[0];
             if((bool)pending.GetValue(settings)==groups.SequenceEqual(expected)) throw new Exception("Restart reminder");
             var buffer=new StringWriter();
             xml.Serialize(buffer,settings);
@@ -343,6 +349,97 @@ class Verify {
             if(!groups.SequenceEqual(expected) || (bool)pending.GetValue(settings)) throw new Exception("Diagnostic groups "+enabled);
         }
         Console.WriteLine("Diagnostic defaults, legacy XML, settings round trip, restart-only changes and optional patch groups passed.");
+    }
+    delegate void AcquireFlags(int[] flags,ref int acquired,Func<int,int> count,Action<int> retain);
+    static void VerifyReliability(Assembly asm,Type main,Type combat) {
+        var acquire=(AcquireFlags)combat.GetMethod("Acquire",Flags).MakeGenericMethod(typeof(int))
+            .CreateDelegate(typeof(AcquireFlags));
+        var flags=new[]{0,1,2};
+        foreach(int baseline in new[]{0,1,3})
+        foreach(bool after in new[]{false,true})
+        for(int fail=0;fail<=flags.Length;fail++) {
+            var counts=new[]{baseline,baseline,baseline};
+            for(int retry=0;retry<3;retry++) {
+                int owned=0;
+                bool threw=false;
+                try {
+                    acquire(flags,ref owned,i=>counts[i],i=>{
+                        if(i==fail && !after) throw new InvalidOperationException();
+                        counts[i]++;
+                        if(i==fail) throw new InvalidOperationException();
+                    });
+                } catch(InvalidOperationException) { threw=true; }
+                if(threw!=(fail<flags.Length) || owned!=fail+(threw && after?1:0))
+                    throw new Exception("Incorrect partial feature ownership");
+                while(owned>0) counts[--owned]--;
+                if(counts.Any(n=>n!=baseline)) throw new Exception("Lost or leaked feature reference");
+            }
+        }
+
+        var mod=main.GetField("Mod",Flags);
+        var previous=mod.GetValue(null);
+        var entry=Activator.CreateInstance(mod.FieldType);
+        var logger=mod.FieldType.GetField("Logger").GetValue(entry);
+        var report=main.GetMethod("ReportOnce",Flags);
+        var grid=asm.GetType("DynamicFormationGrid.Main",true);
+        var sink=grid.GetField("report",Flags);
+        var original=sink.GetValue(null);
+        try {
+            mod.SetValue(null,entry);
+            foreach(string operation in new[]{"refresh","refresh","sync","sync"})
+                report.Invoke(null,new object[]{operation,new Exception("Injected failure")});
+            if((int)logger.GetType().GetField("Errors").GetValue(logger)!=2)
+                throw new Exception("Runtime error deduplication");
+            int errors=0;
+            sink.SetValue(null,(Action<string>)(message=>errors++));
+            var sessionType=grid.GetNestedType("Session",BindingFlags.NonPublic);
+            var session=Activator.CreateInstance(sessionType,true);
+            AccessTools.Field(sessionType,"key").SetValue(session,"test");
+            var list=new Dictionary<string,object>{{"test","bad-data"}};
+            bool Load()=> (bool)AccessTools.Method(sessionType,"Load").Invoke(session,new object[]{list,true});
+            var map=grid.GetMethod("MapEdit",Flags);
+            void Check(bool managed,object roster,string id,string status,int expected) {
+                var args=new object[]{managed,roster,id,1};
+                if(map.Invoke(null,args).ToString()!=status || (int)args[3]!=expected)
+                    throw new Exception("Unsafe formation edit: "+status);
+            }
+            // Exercise the actual Harmony prefix too. A missing character must
+            // stop the native write even when a numerical slot is available.
+            var write=grid.GetMethod("WriteCustom",Flags);
+            var form=System.Runtime.Serialization.FormatterServices.GetUninitializedObject(write.GetParameters()[0].ParameterType);
+            var sessions=grid.GetField("sessions",Flags).GetValue(null);
+            sessions.GetType().GetMethod("Add").Invoke(sessions,new[]{form,session});
+            var editArgs=new object[]{form,1,null};
+            if((bool)write.Invoke(null,editArgs) || (int)editArgs[1]!=1 ||
+                (int)logger.GetType().GetField("Errors").GetValue(logger)!=3)
+                throw new Exception("Managed edit reached native position write");
+            Check(false,null,null,"Native",1);
+            if(Load() || Load() || errors!=1 || (string)list["test"]!="bad-data")
+                throw new Exception("Damaged formation handling");
+            Check(true,null,"third","Unavailable",1);
+            list["test"]=42;
+            if(Load()) throw new Exception("Non-string identity data accepted");
+            list.Clear();
+            if(!Load()) throw new Exception("Fresh formation rejected");
+            var book=AccessTools.Field(sessionType,"book").GetValue(session);
+            var ctor=asm.GetType("DynamicFormationGrid.Roster").GetConstructors(
+                BindingFlags.Instance|BindingFlags.NonPublic).Single();
+            object Roster(params string[] ids)=>ctor.Invoke(new object[]{book,ids});
+            Roster("first","away","third");
+            var roster=Roster("first","third");
+            Check(true,roster,null,"Unavailable",1);
+            Check(true,roster,"away","Unavailable",1);
+            Check(true,roster,"third","Mapped",2);
+            Check(true,Roster("third","away","first"),"away","Mapped",1);
+            AccessTools.Field(sessionType,"roster").SetValue(session,roster);
+            list["test"]="damaged";
+            if(Load() || errors!=2 || AccessTools.Field(sessionType,"roster").GetValue(session)!=null)
+                throw new Exception("Stale formation after decode failure");
+        } finally {
+            sink.SetValue(null,original);
+            mod.SetValue(null,previous);
+        }
+        Console.WriteLine("Partial flag rollback, one-time errors and managed formation write guards passed.");
     }
     static void VerifyRandomParty(Assembly code,Type combat) {
         var action=code.GetType("Kingmaker.UnitLogic.Mechanics.Actions.ContextActionOnAllUnitsInCombat",true);
@@ -434,7 +531,127 @@ class Verify {
         Console.WriteLine("TheLure_FirstDoorClose scope, threshold and "+(slots.Count-6)+" distinct candidate positions passed.");
     }
 
+    static void VerifyCombatOrder(Type patch) {
+        var settings=new Dictionary<string,object>();
+        string Read(bool combat)=> (string)patch.GetMethod("ReadOrder",Flags).Invoke(null,new object[]{settings,combat});
+        void Write(bool combat,string value)=>patch.GetMethod("WriteOrder",Flags).Invoke(null,new object[]{settings,combat,value});
+        bool End()=> (bool)patch.GetMethod("ClearCombatOrder",Flags).Invoke(null,null);
+        var capture=patch.GetMethod("Capture",Flags).MakeGenericMethod(typeof(string));
+        var cycle=patch.GetMethod("CycleCandidates",Flags).MakeGenericMethod(typeof(string));
+        var restore=(Func<string,List<string>,List<string>>)patch.GetMethod("Restore",Flags)
+            .CreateDelegate(typeof(Func<string,List<string>,List<string>>));
+        var merge=(Func<string,List<string>,string>)patch.GetMethod("Merge",Flags)
+            .CreateDelegate(typeof(Func<string,List<string>,string>));
+        List<string> Keys(List<string> roster)=>(List<string>)cycle.Invoke(null,new object[]{
+            roster,Read(true),(Func<string,string>)(id=>id),(Func<string,bool>)(id=>id.StartsWith("pet:")),true});
+        void Drop(List<string> roster,int offset,string[] page) {
+            var group=restore(Read(true),roster);
+            if(!(bool)capture.Invoke(null,new object[]{group,page,offset})) throw new Exception("Deployment capture");
+            Write(true,merge(Read(true),group));
+        }
+        var full="rt stella pasqal eogunn pet:eogunn argenta heinrix pet:cassia kibellah solomorne abelard pet:solomorne cassia jae idira pet:idira yrliet".Split(new[]{' '}).ToList();
+        var original=merge(null,full);
+        var active="rt abelard argenta kibellah eogunn pet:eogunn stella".Split(new[]{' '}).ToList();
+        var before="rt stella eogunn pet:eogunn argenta kibellah abelard".Split(new[]{' '});
+        var after="rt stella eogunn abelard pet:eogunn argenta kibellah".Split(new[]{' '});
+        Write(false,original);
+        if(!Keys(active).SequenceEqual(before)) throw new Exception("Initial combat order");
+        Drop(active,0,after);
+        if(!Keys(active).SequenceEqual(after) || !restore(Read(true),active).SequenceEqual(after) ||
+           Read(false)!=original || settings.Count!=1) throw new Exception("Abelard deployment drag");
+        if(!End() || End() || !Keys(active).SequenceEqual(before) || Read(false)!=original)
+            throw new Exception("Exploration order after combat");
+        // More than one page, no reserves. A mid-fight reload discards edits.
+        var page=full.Skip(5).Reverse().ToArray();
+        Drop(full,5,page);
+        if(!Keys(full).SequenceEqual(full.Take(5).Concat(page)) || Read(false)!=original)
+            throw new Exception("Combat paging with no reserves");
+        patch.GetMethod("CancelRefresh",Flags).Invoke(null,null);
+        if(!Keys(full).SequenceEqual(full) || End()) throw new Exception("Combat order leaked on reload");
+        settings.Clear();
+        Drop(active,0,after);
+        if(settings.Count!=0 || !Keys(active).SequenceEqual(after) || !End() || Read(false)!=null)
+            throw new Exception("Combat edit created persistent settings");
+        var combat=patch.Assembly.GetType("ExpandedRetinue.Combat");
+        foreach(var method in new[]{"Sync","Loaded"})
+            if(!PatchProcessor.GetOriginalInstructions(combat.GetMethod(method,Flags))
+                .Any(i=>i.Calls(patch.GetMethod("ClearCombatOrder",Flags)))) throw new Exception("Missing cleanup "+method);
+        foreach(var method in new[]{"Sync","CycleGroup"})
+            if(!PatchProcessor.GetOriginalInstructions(patch.GetMethod(method,Flags))
+                .Any(i=>i.Calls(patch.GetMethod("ReadOrder",Flags)))) throw new Exception("Order lookup "+method);
+        Console.WriteLine("Temporary combat order, Abelard drag, pets, paging, reload and exploration restoration passed.");
+    }
+
+    static void VerifyPad(Type patch,Assembly code) {
+        var swap=(Func<string,List<string>,int,int,string>)patch.GetMethod("SelectorSwap",Flags)
+            .CreateDelegate(typeof(Func<string,List<string>,int,int,string>));
+        var restore=(Func<string,List<string>,List<string>>)patch.GetMethod("Restore",Flags)
+            .CreateDelegate(typeof(Func<string,List<string>,List<string>>));
+        var reveal=(Func<float,float,float,float,float>)patch.GetMethod("Reveal",Flags)
+            .CreateDelegate(typeof(Func<float,float,float,float,float>));
+        if(reveal(-150,-110,-100,100)!=50 || reveal(110,150,-100,100)!=-50 ||
+           reveal(-89,42,-100,100)!=0 || reveal(0,240,-100,100)!=-120)
+            throw new Exception("Selector scroll bounds");
+        var full=Enumerable.Range(0,17).Select(i=>i==12?"pet:owner":"unit"+i).ToList();
+        var saved=string.Join("\n",full);
+        var raw=full.AsEnumerable().Reverse().ToList();
+        raw.Remove("unit3");
+        var expected=restore(saved,raw);
+        for(int i=0;i<expected.Count;i++) {
+            int j=(i+1)%expected.Count;
+            var before=expected.ToList();
+            saved=swap(saved,before,i,j);
+            if(!before.SequenceEqual(expected)) throw new Exception("Selector changed source");
+            string moved=expected[i]; expected[i]=expected[j]; expected[j]=moved;
+            if(!restore(saved,raw).SequenceEqual(expected) || restore(saved,full)[3]!="unit3")
+                throw new Exception("L2 order round trip "+i);
+        }
+        if(swap(null,new List<string>{"a","a"},0,1)!=null || swap(saved,raw,-1,1)!=null ||
+           swap(saved,raw,0,raw.Count)!=null) throw new Exception("Invalid selector swap");
+        var selector=code.GetType("Kingmaker.Code.UI.MVVM.View.Party.Console.PartySelectorConsoleView",true);
+        foreach(var name in new[]{"m_Characters","m_Content","m_NavigationBehaviour"})
+            if(AccessTools.Field(selector,name)==null) throw new Exception("Selector field "+name);
+        foreach(var name in new[]{"MoveCharacter","OnFocusChanged","DestroyViewImplementation"})
+            if(PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(selector,name)).Count==0)
+                throw new Exception("Selector hook "+name);
+        Console.WriteLine("Controller selector hook targets, scroll bounds, wrap, absent units, pet and shared save order passed.");
+        var arrow=(Func<float,float,float,float>)patch.GetMethod("ArrowX",Flags).CreateDelegate(typeof(Func<float,float,float,float>));
+        if(arrow(60,462,-42)!=564 || arrow(-60,-462,42)!=-564 || arrow(40,310,-26)!=376)
+            throw new Exception("Controller arrow clearance");
+        var page=(Func<int,int,int,int>)patch.GetMethod("PadStart",Flags).CreateDelegate(typeof(Func<int,int,int,int>));
+        var step=(Func<int,int,bool,Func<int,bool>,int>)patch.GetMethod("PadStep",Flags)
+            .CreateDelegate(typeof(Func<int,int,bool,Func<int,bool>,int>));
+        for(int n=1;n<=48;n++) {
+            for(int i=0;i<n;i++) {
+                int first=page(n,i,0);
+                if(first<0 || first>Math.Max(0,n-12) || first>i || i-first>=12 ||
+                   (first>0)!=(i>=12) || (first+12<n)!=(i/12*12+12<n))
+                    throw new Exception("Controller paging "+n+" at "+i);
+                foreach(bool next in new[]{true,false})
+                    if(step(n,i,next,k=>true)!=(i+(next?1:n-1))%n) throw new Exception("Controller wrap");
+            }
+        }
+        Func<int,bool> eligible=i=>i==1 || i==5 || i==13;
+        if(step(17,1,false,eligible)!=13 || step(17,5,true,eligible)!=13 ||
+           step(17,-1,true,eligible)!=1 || step(17,-1,false,eligible)!=13 ||
+           step(7,3,true,i=>false)!=-1 || step(0,0,false,eligible)!=-1 ||
+           page(7,-1,5)!=0 || page(17,16,0)!=5 || page(17,-1,5)!=5)
+            throw new Exception("Controller eligibility or filtered page");
+        var bar=code.GetType("Kingmaker.Code.UI.MVVM.View.Party.Console.PartyConsoleView",true);
+        var party=code.GetType("Kingmaker.Code.UI.MVVM.VM.Party.PartyVM",true);
+        foreach(var field in new[]{"m_CharacterViews","m_LeftArrow","m_RightArrow"})
+            if(AccessTools.Field(bar,field)==null) throw new Exception("Controller field "+field);
+        foreach(var method in new[]{AccessTools.DeclaredMethod(bar,"BindViewImplementation"),
+            AccessTools.DeclaredMethod(party,"SetGroup"),
+            AccessTools.DeclaredMethod(bar,"UpdatePartySizeAndLayout"),
+            AccessTools.DeclaredMethod(party,"GetNeighbour",new[]{typeof(bool),typeof(int)}),
+            AccessTools.DeclaredMethod(party,"SelectNeighbour",new[]{typeof(bool)})})
+            if(method==null || PatchProcessor.GetOriginalInstructions(method).Count==0) throw new Exception("Controller hook");
+        Console.WriteLine("Controller HUD hook targets, 1-48 portraits, both directions, eligibility, wrap and page bounds passed.");
+    }
     static void VerifyPortraits(Type patch,Assembly code) {
+        VerifyPad(patch,code);
+        VerifyCombatOrder(patch);
         var restore=(Func<string,List<string>,List<string>>)patch.GetMethod("Restore",Flags)
             .CreateDelegate(typeof(Func<string,List<string>,List<string>>));
         var merge=(Func<string,List<string>,string>)patch.GetMethod("Merge",Flags)
@@ -449,6 +666,48 @@ class Verify {
         // actually held are hidden. The saved exploration order never shrinks.
         var held=new HashSet<string>{"idira","pet:idira","jae"};
         var initial=units.ToList();
+        var cycleOrder=(Func<List<string>,string,Func<string,string>,List<string>>)patch.GetMethod("Ordered",Flags)
+            .MakeGenericMethod(typeof(string)).CreateDelegate(typeof(Func<List<string>,string,Func<string,string>,List<string>>));
+        var candidates=patch.GetMethod("CycleCandidates",Flags).MakeGenericMethod(typeof(string));
+        List<string> Cycle(List<string> group,string order,bool deployment) =>
+            (List<string>)candidates.Invoke(null,new object[]{group,order,(Func<string,string>)(id=>id),
+                (Func<string,bool>)(id=>id.StartsWith("pet:",StringComparison.Ordinal)),deployment});
+        var dragged=units.ToList();
+        dragged.Remove("abelard");
+        dragged.Insert(10,"abelard");
+        var savedDrag=merge(null,dragged);
+        foreach(bool reload in new[]{false,true})
+        foreach(bool deployment in new[]{false,true}) {
+            var native=reload ? units.AsEnumerable().Reverse().ToList() : units.ToList();
+            var nativeBefore=native.ToList();
+            var expected=dragged.Where(id=>deployment ? !held.Contains(id) : !id.StartsWith("pet:")).ToList();
+            var cycleRoster=deployment ? participating(native,held.Contains) : native;
+            var cycle=Cycle(cycleRoster,savedDrag,deployment);
+            if(!cycle.SequenceEqual(expected) || !native.SequenceEqual(nativeBefore) || ReferenceEquals(cycle,cycleRoster))
+                throw new Exception("Cycle roster after drag or reload");
+            foreach(int shift in new[]{-1,1})
+            for(int i=0;i<expected.Count;i++) {
+                int next=(cycle.IndexOf(expected[i])+shift+cycle.Count)%cycle.Count;
+                if(cycle[next]!=expected[(i+shift+expected.Count)%expected.Count])
+                    throw new Exception("Cycle sequence or wrap");
+            }
+        }
+        if(cycleOrder(units,savedDrag,id=>"duplicate")!=null || cycleOrder(units,savedDrag,id=>null)!=null ||
+           !cycleOrder(units,null,id=>id).SequenceEqual(initial) ||
+           !cycleOrder(units,savedDrag,id=>id).SequenceEqual(dragged))
+            throw new Exception("Cycle fallback or restored exploration order");
+        // Separated pets reproduced two different redirects during exploration.
+        var scene="rt stella pasqal eogunn pet:eogunn argenta heinrix pet:cassia kibellah solomorne abelard pet:solomorne cassia jae idira pet:idira yrliet".Split(new[]{' '}).ToList();
+        var people="rt stella pasqal eogunn argenta heinrix kibellah solomorne abelard cassia jae idira yrliet".Split(new[]{' '});
+        var savedScene=merge(null,scene);
+        var reversed=scene.AsEnumerable().Reverse().ToList();
+        if(!Cycle(reversed,savedScene,false).SequenceEqual(people) ||
+           !Cycle(scene,null,false).SequenceEqual(people) ||
+           !Cycle(reversed,savedScene,true).SequenceEqual(scene) ||
+           !Cycle(participating(reversed,held.Contains),savedScene,true).SequenceEqual(scene.Where(id=>!held.Contains(id))) ||
+           !Cycle(reversed,savedScene,false).SequenceEqual(people) || scene.Count!=17)
+            throw new Exception("Separated pet cycle, deployment or exploration restoration");
+        Console.WriteLine("Keyboard candidate order, separated pets, both directions, wrap, reload, deployment and stale IDs passed.");
         foreach(var source in new[]{units,units.AsEnumerable().Reverse().ToList()}) {
             var display=restore(saveA,participating(source,held.Contains));
             if(display.Count!=11 || !display.SequenceEqual(chosen.Where(id=>!held.Contains(id))) ||
@@ -493,13 +752,46 @@ class Verify {
         var bar=code.GetType("Kingmaker.Code.UI.MVVM.View.Party.PC.PartyPCView");
         var portrait=code.GetType("Kingmaker.Code.UI.MVVM.View.Party.PC.PartyCharacterPCView");
         var party=code.GetType("Kingmaker.Code.UI.MVVM.VM.Party.PartyVM");
-        foreach(var target in new[]{AccessTools.PropertySetter(party,"StartIndex"),AccessTools.DeclaredMethod(party,"SelectShiftedCharacter")}) {
+        foreach(var target in new[]{AccessTools.PropertySetter(party,"StartIndex"),AccessTools.DeclaredMethod(party,"SelectShiftedCharacter"),
+            AccessTools.DeclaredMethod(party,"UpdateConsoleGroup")}) {
             ILGenerator generator;
             var original=PatchProcessor.GetOriginalInstructions(target,out generator);
             var modified=((IEnumerable<CodeInstruction>)patch.GetMethod("FilterReads",Flags)
-                .Invoke(null,new object[]{original,generator})).ToList();
-            int reads=target.Name=="set_StartIndex"?6:1;
-            if(modified.Count!=original.Count+reads*3 || modified.Count(i=>i.Calls(patch.GetMethod("VisibleGroup",Flags)))!=reads)
+                .Invoke(null,new object[]{original,generator,target})).ToList();
+            bool keyboard=target.Name=="SelectShiftedCharacter";
+            bool selector=target.Name=="UpdateConsoleGroup";
+            int reads=keyboard?1:selector?3:6;
+            var helper=patch.GetMethod(keyboard?"CycleGroup":selector?"SelectorRoster":"VisibleGroup",Flags);
+            if(keyboard) {
+                int inserted=modified.FindIndex(i=>i.Calls(helper));
+                if(inserted<0 || !modified[inserted+1].Calls(AccessTools.DeclaredMethod(party,"GetSelectableUnits")) ||
+                   !modified.Any(i=>i.Calls(target)) ||
+                   !PatchProcessor.GetOriginalInstructions(helper).Any(i=>i.Calls(patch.GetMethod("VisibleGroup",Flags))))
+                    throw new Exception("Keyboard filtering or native pet handling changed");
+                var observe=patch.GetMethod("ObserveLists",Flags);
+                var traced=((IEnumerable<CodeInstruction>)observe.Invoke(null,new object[]{modified})).ToList();
+                int filter=traced.FindIndex(i=>i.Calls(AccessTools.DeclaredMethod(party,"GetSelectableUnits")));
+                if(filter!=inserted+3 || traced[filter-2].opcode!=OpCodes.Dup ||
+                   !traced[filter-1].Calls(patch.GetMethod("Supplied",Flags)) ||
+                   traced[filter+2].opcode!=OpCodes.Dup || !traced[filter+3].Calls(patch.GetMethod("Selectable",Flags)))
+                    throw new Exception("Diagnostic list observations misplaced");
+                traced.RemoveRange(filter+2,2);
+                traced.RemoveRange(filter-2,2);
+                if(!traced.SequenceEqual(modified)) throw new Exception("Trace changed native selection code");
+                var manager=code.GetType("Kingmaker.UI.Selection.SelectionManagerPC",true);
+                var attempt=patch.GetMethod("Attempt",Flags);
+                var view=attempt.GetParameters().Single().ParameterType;
+                if(AccessTools.DeclaredMethod(manager,"SelectUnit",new[]{view,typeof(bool),typeof(bool),typeof(bool)})==null ||
+                   patch.GetMethod("BeginCycle",Flags).GetParameters()[2].ParameterType!=
+                   patch.GetMethod("EndCycle",Flags).GetParameters()[1].ParameterType.MakeByRefType())
+                    throw new Exception("Keyboard observer signature mismatch");
+                var index=(Func<int,int,int,int>)patch.GetMethod("CycleIndex",Flags).CreateDelegate(typeof(Func<int,int,int,int>));
+                if(index(0,-1,14)!=13 || index(13,1,14)!=0 || index(-1,1,14)!=0 ||
+                   index(3,-2,14)!=1 || index(3,2,14)!=5 || index(-1,1,0)!=-1)
+                    throw new Exception("Keyboard trace expected index");
+                Console.WriteLine("Keyboard diagnostics, unmodified selection IL, wrap and nested pet shifts passed.");
+            }
+            if(modified.Count!=original.Count+reads*3 || modified.Count(i=>i.Calls(helper))!=reads)
                 throw new Exception("Combat portrait filter "+target.Name);
         }
         Console.WriteLine("Combat portraits, simulated reload, 1-48 visible units, paging and keyboard hooks passed.");

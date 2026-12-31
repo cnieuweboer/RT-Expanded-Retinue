@@ -24,12 +24,15 @@ namespace ExpandedRetinue
         const string Key="ExpandedRetinue.Combat.v1";
         const string RequiredKey="ExpandedRetinue.Required.v1";
         const string OverrideKey="ExpandedRetinue.IgnoreLocks.v1";
-        static bool ready, busy, warned, unloading;
+        static bool ready, busy, unloading;
         static string previous, leader;
         static readonly HashSet<string> reserves=new HashSet<string>(StringComparer.Ordinal);
         static readonly Dictionary<BaseUnitEntity,Hold> held=new Dictionary<BaseUnitEntity,Hold>();
         // The bar follows actual holds, including quest overrides and pets.
         internal static bool HasReserves => !unloading && held.Count!=0;
+        // A deployment drag is temporary even when the entire party fights.
+        internal static bool InPortraitCombat => HasReserves ||
+            (ready && !unloading && Game.Instance?.TurnController?.TurnBasedModeActive==true);
         internal static bool IsHeld(BaseUnitEntity unit) => unit!=null && held.ContainsKey(unit);
         static readonly List<BaseUnitEntity> release=new List<BaseUnitEntity>();
 
@@ -75,12 +78,6 @@ namespace ExpandedRetinue
             h.Patch(accepted,prefix:new HarmonyMethod(typeof(Combat),nameof(CaptureRequired)));
         }
 
-        static void Warn(Exception e)
-        {
-            if(warned) return;
-            warned=true;
-            Main.Mod.Logger.Error("Combat party adjustment failed. "+e);
-        }
         // Only explicit exclusions are stored. Unknown companions and guests default to normal play.
         internal static bool Read(string data,HashSet<string> ids,out string rt)
         {
@@ -112,8 +109,8 @@ namespace ExpandedRetinue
             var rt=p.MainCharacterOriginalEntity;
             return rt!=null && (leader==null || leader==rt.UniqueId) && rt==p.MainCharacterEntity && rt.IsInGame && p.Party.Contains(rt);
         }
-        static bool Member(Player p,BaseUnitEntity u) => u!=null && !u.IsPet && u!=p.MainCharacterEntity &&
-            u.GetCompanionState()==CompanionState.InParty && p.Party.Contains(u);
+        static bool Member(Player p,BaseUnitEntity u,List<BaseUnitEntity> party) => u!=null && !u.IsPet && u!=p.MainCharacterEntity &&
+            u.GetCompanionState()==CompanionState.InParty && party.Contains(u);
         // The picker has a separate required list which is discarded when it closes.
         // Never cache dynamic PartPartyLock flags here. Those must follow quest unlocks immediately.
         static void CaptureRequired(GroupChangerVM __instance,List<BlueprintUnit> ___RequiredUnits)
@@ -128,7 +125,7 @@ namespace ExpandedRetinue
                 else settings[RequiredKey]="\n"+string.Join("\n",ids)+"\n";
                 if(Main.S.DebugLog) Main.Trace("Party picker required "+ids.Length+" characters.");
             }
-            catch(Exception e) { Warn(e); }
+            catch(Exception e) { Main.ReportOnce("Combat required roster capture",e); }
         }
         static bool Override(Player p) => !p.Settings.List.ContainsKey(OverrideKey);
         // RE_Unique_SoloStart repeatedly rebuilds the party in Run2Help.
@@ -140,21 +137,48 @@ namespace ExpandedRetinue
         {
             if(ScriptedReinforcements(Game.Instance?.CurrentlyLoadedArea?.AssetGuid)) return true;
             if(PartPartyLock.IsLocked(owner) || owner.Blueprint.GetComponent<LockedCompanionComponent>()!=null) return true;
-            return p.Settings.List.TryGetValue(RequiredKey,out var value) && InRequiredList(value as string,owner.UniqueId);
+            p.Settings.List.TryGetValue(RequiredKey,out var value);
+            return InRequiredList(value as string,owner.UniqueId);
         }
-        internal static bool InRequiredList(string roster,string id) =>
-            !string.IsNullOrEmpty(id) && roster!=null && roster.Contains("\n"+id+"\n");
-        internal static bool Excluded(HashSet<string> ids,string unit,string master,bool pet,bool normal,bool member,
-            bool respectLocks,bool required)
-            => normal && member && ids.Contains(pet?master:unit) && !(respectLocks && required);
-        static bool Reserved(Player p,BaseUnitEntity unit)
+        // Cache only the picker's serialized IDs. Identical strings in two saves
+        // describe the same set. Live locks and the cabin override stay dynamic.
+        static string requiredRoster;
+        static readonly HashSet<string> requiredIds=new HashSet<string>(StringComparer.Ordinal);
+        internal static bool InRequiredList(string roster,string id)
+        {
+            if(roster!=requiredRoster)
+            {
+                requiredIds.Clear();
+                if(roster!=null)
+                {
+                    var lines=roster.Split(new[]{'\n'});
+                    // Only accept complete newline-delimited IDs, as before.
+                    for(int i=1;i<lines.Length-1;i++)
+                        if(lines[i].Length!=0) requiredIds.Add(lines[i]);
+                }
+                requiredRoster=roster;
+            }
+            return !string.IsNullOrEmpty(id) && requiredIds.Contains(id);
+        }
+        internal static bool SelectedReserve(HashSet<string> ids,string unit,string master,bool pet)
+            => ids.Contains(pet?master:unit);
+        internal static bool Excluded(bool member,bool respectLocks,bool required)
+            => member && !(respectLocks && required);
+        static bool Reserved(Player p,BaseUnitEntity unit,List<BaseUnitEntity> party,bool respect)
         {
             if(unit==null || reserves.Count==0) return false;
             var owner=unit.IsPet?unit.Master:unit;
-            if(owner==null || !reserves.Contains(owner.UniqueId)) return false;
-            if(!Normal(p) || !Member(p,owner)) return false;
-            bool respect=Override(p);
-            return Excluded(reserves,unit.UniqueId,owner.UniqueId,unit.IsPet,true,true,respect,respect && Required(p,owner));
+            if(owner==null || !SelectedReserve(reserves,unit.UniqueId,owner.UniqueId,unit.IsPet)) return false;
+            // Admission hooks run for unrelated units too. Check the ID first.
+            // Sync supplies its already validated party and override setting.
+            if(party==null)
+            {
+                if(!Normal(p)) return false;
+                party=p.Party;
+                respect=Override(p);
+            }
+            bool member=Member(p,owner,party);
+            return Excluded(member,respect,member && respect && Required(p,owner));
         }
         static bool Block(BaseUnitEntity unit)
         {
@@ -162,9 +186,9 @@ namespace ExpandedRetinue
             try
             {
                 var p=Game.Instance?.Player;
-                return Enabled(p) && Reserved(p,unit);
+                return Enabled(p) && Reserved(p,unit,null,false);
             }
-            catch(Exception e) { Warn(e); return false; }
+            catch(Exception e) { Main.ReportOnce("Combat eligibility",e); return false; }
         }
         static void Eligible(BaseUnitEntity __0,ref bool __result)
         {
@@ -226,6 +250,24 @@ namespace ExpandedRetinue
             }
         }
 
+        // Retain can throw after incrementing the engine counter. Include that
+        // reference in Undo, but never consume a pre-existing story reference.
+        internal static void Acquire<T>(T[] flags,ref int acquired,Func<T,int> count,Action<T> retain)
+        {
+            while(acquired<flags.Length)
+            {
+                T flag=flags[acquired];
+                int before=count(flag);
+                try { retain(flag); }
+                catch
+                {
+                    if(count(flag)>before) acquired++;
+                    throw;
+                }
+                acquired++;
+            }
+        }
+
         // Own exactly one reference to each transient feature. Never release a story script's hold.
         sealed class Hold
         {
@@ -246,7 +288,7 @@ namespace ExpandedRetinue
             public bool Current => ReferenceEquals(unit.Features.Hidden,flags[2]);
             public void Apply()
             {
-                while(acquired<flags.Length) { flags[acquired].Retain(null); acquired++; }
+                Acquire(flags,ref acquired,f=>f.Count,f=>f.Retain(null));
                 unit.MovementAgent?.UpdateBlocker(ignoreHiddenFeature:false, forceUpdate:false);
             }
             public void CheckBlocker()
@@ -312,10 +354,10 @@ namespace ExpandedRetinue
                 while(acquired>0)
                 {
                     try { flags[--acquired].Release(null); }
-                    catch(Exception e) { Warn(e); }
+                    catch(Exception e) { Main.ReportOnce("Combat flag release",e); }
                 }
                 try { if(unit.IsInGame) unit.MovementAgent?.UpdateBlocker(ignoreHiddenFeature:false, forceUpdate:false); }
-                catch(Exception e) { Warn(e); }
+                catch(Exception e) { Main.ReportOnce("Combat blocker restoration",e); }
             }
             public void RestoreStance()
             {
@@ -339,22 +381,25 @@ namespace ExpandedRetinue
         {
             if(!ready || busy) return;
             busy=true;
-            bool changed=false;
             bool ending=!active && !unloading;
+            bool changed=ending && Portraits.ClearCombatOrder();
             try
             {
                 var p=Game.Instance?.Player;
                 active=active && !unloading && Enabled(p) && reserves.Count>0 && Normal(p);
+                var party=active?p.Party:null;
+                var all=active?p.PartyAndPets:null;
+                bool respect=active && Override(p);
                 release.Clear();
                 foreach(var pair in held)
-                    if(!active || !p.PartyAndPets.Contains(pair.Key) || !Reserved(p,pair.Key) || !pair.Value.Current)
+                    if(!active || !all.Contains(pair.Key) || !Reserved(p,pair.Key,party,respect) || !pair.Value.Current)
                         release.Add(pair.Key);
                     else
                     {
                         try { pair.Value.CheckBlocker(); }
-                        catch(Exception e) { Warn(e); }
+                        catch(Exception e) { Main.ReportOnce("Combat blocker check",e); }
                         try { pair.Value.CheckEquipment(); }
-                        catch(Exception e) { Warn(e); }
+                        catch(Exception e) { Main.ReportOnce("Combat equipment refresh",e); }
                     }
                 foreach(var u in release)
                 {
@@ -365,25 +410,25 @@ namespace ExpandedRetinue
                     if(ending)
                     {
                         try { state.CheckReturnTile(); }
-                        catch(Exception e) { Main.Trace("Reserve return tile check skipped: "+e.Message); }
+                        catch(Exception e) { Main.ReportOnce("Reserve return tile check",e); }
                         try { state.RestoreStance(); }
-                        catch(Exception e) { Main.Trace("Reserve stance skipped: "+e.Message); }
+                        catch(Exception e) { Main.ReportOnce("Reserve stance",e); }
                     }
                 }
                 if(Main.S.DebugLog && release.Count>0) Main.Trace("Restored "+release.Count+" reserve units.");
                 release.Clear();
                 if(!active) return;
                 int before=held.Count;
-                foreach(var u in p.PartyAndPets)
+                foreach(var u in all)
                 {
-                    if(u==null || !u.IsInGame || u.IsInCombat || held.ContainsKey(u) || !Reserved(p,u)) continue;
+                    if(u==null || !u.IsInGame || u.IsInCombat || held.ContainsKey(u) || !Reserved(p,u,party,respect)) continue;
                     var state=new Hold(u);
                     try { state.Apply(); held.Add(u,state); changed=true; }
-                    catch(Exception e) { state.Undo(); Warn(e); }
+                    catch(Exception e) { state.Undo(); Main.ReportOnce("Combat flag acquisition",e); }
                 }
                 if(Main.S.DebugLog && held.Count!=before) Main.Trace("Combat reserves including pets: "+held.Count);
             }
-            catch(Exception e) { Warn(e); }
+            catch(Exception e) { Main.ReportOnce("Combat synchronization",e); }
             finally
             {
                 busy=false;
@@ -400,6 +445,7 @@ namespace ExpandedRetinue
         static void Loaded()
         {
             unloading=false;
+            Portraits.ClearCombatOrder();
             if(!ready) return;
             try
             {
@@ -407,12 +453,12 @@ namespace ExpandedRetinue
                 if(game?.Player!=null && (game.CurrentlyLoadedArea?.IsShipArea==true || game.Player.CapitalPartyMode))
                     game.Player.Settings?.List?.Remove(RequiredKey);
             }
-            catch(Exception e) { Warn(e); }
+            catch(Exception e) { Main.ReportOnce("Combat area load",e); }
         }
         static void Tick(TurnController __instance)
         {
             if(unloading || busy) return;
-            if(ready && (__instance.TurnBasedModeActive || held.Count!=0)) Sync(__instance.TurnBasedModeActive);
+            if(ready && (__instance.TurnBasedModeActive || held.Count!=0 || Portraits.HasCombatOrder)) Sync(__instance.TurnBasedModeActive);
             if(__instance.TurnBasedModeActive) Mastiffs.ObserveCombat(Game.Instance);
             Portraits.RefreshIfNeeded();
         }
@@ -442,7 +488,8 @@ namespace ExpandedRetinue
                 bool changed=next!=enabled;
                 if(next)
                 {
-                    var members=p.Party.Where(u=>Member(p,u)).ToList();
+                    var party=p.Party;
+                    var members=party.Where(u=>Member(p,u,party)).ToList();
                     bool respect=Override(p);
                     if(GUILayout.Toggle(respect,"Always include quest-locked companions in combat")!=respect)
                     {

@@ -64,19 +64,48 @@ namespace DynamicFormationGrid
 
         static bool WriteCustom(PartyFormationCustom __instance,ref int __0,AbstractUnitEntity __1)
         {
-            if(__0<0 || !(Scale>0)) return true;
-            if(!MapEdit(__instance,__1,ref __0,out var required)) return false;
-            var a=(Vector2[])positions.GetValue(__instance);
-            // Materialize the whole visible arrangement before the first edit.
-            int visible=FormationVM.Instance?.Characters.Count ?? 0;
-            if(visible==0)
+            // Only unmanaged formations may fall back to a positional write.
+            // A stale numerical index can belong to a temporarily absent companion.
+            try
             {
-                var party=Game.Instance.Player.PartyAndPets;
-                for(int i=0;i<party.Count;i++) if(party[i].IsDirectlyControllable) visible++;
+                bool managed=sessions.TryGetValue(__instance,out var session);
+                if(!managed && (__0<0 || !(Scale>0))) return true;
+                int slot=__0;
+                var roster=managed && __0>=0 && __1!=null && session.Prepare(__instance,true) ? session.roster : null;
+                var edit=MapEdit(managed,roster,__1?.UniqueId,ref slot);
+                if(edit==EditResolution.Unavailable)
+                {
+                    ExpandedRetinue.Main.ReportOnce("Custom formation edit",
+                        new InvalidOperationException("Character slot unavailable. Edit ignored to preserve saved positions."));
+                    return false;
+                }
+
+                // Prepare capacity before committing any identity or position changes.
+                var a=(Vector2[])positions.GetValue(__instance);
+                int visible=FormationVM.Instance?.Characters.Count ?? 0;
+                if(visible==0)
+                {
+                    var party=Game.Instance?.Player?.PartyAndPets;
+                    if(party!=null)
+                        for(int i=0;i<party.Count;i++) if(party[i].IsDirectlyControllable) visible++;
+                }
+                int required=edit==EditResolution.Mapped ? session.book.Count : 0;
+                int count=Math.Max(required,Math.Max(slot+1,visible));
+                var next=count>a.Length ? Geometry.Reserve(a,count,Scale) : a;
+                if(edit==EditResolution.Mapped)
+                {
+                    session.Save();
+                    session.dirty=true;
+                }
+                if(next!=a) positions.SetValue(__instance,next);
+                __0=slot;
+                return true;
             }
-            int count=Math.Max(required,Math.Max(__0+1,visible));
-            if(count>a.Length) positions.SetValue(__instance,Geometry.Reserve(a,count,Scale));
-            return true;
+            catch(Exception e)
+            {
+                ExpandedRetinue.Main.ReportOnce("Custom formation write",e);
+                return false;
+            }
         }
     }
 }

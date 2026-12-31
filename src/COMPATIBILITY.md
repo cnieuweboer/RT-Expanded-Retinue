@@ -1,6 +1,6 @@
-# Expanded Retinue 0.4.6 compatibility notes
+# Expanded Retinue 0.4.7 compatibility notes
 
-For Rogue Trader PC 1.7.2.2549, single-player. This lists the Harmony targets in the distributed build. Two mods can patch the same method successfully. The main risks are competing party limits, replacing the same method body, or writing different values to the same formation or portrait order.
+For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in the distributed build. Two mods can patch the same method successfully. The main risks are competing party limits, replacing the same method body, or writing different values to the same formation or portrait order.
 
 ## For players
 
@@ -32,9 +32,14 @@ For Rogue Trader PC 1.7.2.2549, single-player. This lists the Harmony targets in
 
 | Harmony targets | Why |
 |---|---|
-| `PartyPCView.BindViewImplementation`, `HandleSwitchPartyCharacters` | Restore portrait order and synchronize visible slots after swaps. |
+| `PartyPCView.BindViewImplementation`, `HandleSwitchPartyCharacters` | Restore portrait order and synchronize visible slots after swaps. Combat reordering stays in memory until combat ends or the area unloads. |
 | `PartyCharacterPCView.OnBeginDrag`, `OnEndDrag`, `PartyCharacterVM.HandleUnitClick` | Track dragging and keep clicks associated with the displayed unit. |
-| `PartyVM.StartIndex` setter, `PartyVM.SelectShiftedCharacter` | Transpilers make scrolling and keyboard selection use the visible roster. The setter also synchronizes the layout around page changes. |
+| `PartyVM.StartIndex` setter, `PartyVM.SelectShiftedCharacter` | Transpilers make scrolling and keyboard selection use the visible roster. Keyboard cycling skips pets outside deployment and applies the saved portrait order before the game's selection checks. Pet portraits remain on the bar. The setter synchronizes the layout around page changes. |
+| `PartyConsoleView.BindViewImplementation`, `UpdatePartySizeAndLayout` | Identify the controller HUD for the shared reserve filter, keep the selected unit on screen and align page arrows with the outer portraits. |
+| `PartyVM.SetGroup`, `GetNeighbour` | Refresh the bound controller HUD after roster updates. During deployment, choose an eligible unit across the filtered roster and return its portrait for the native click. |
+| `PartyVM.UpdateConsoleGroup` | Transpiler supplies the saved order to the field selector without changing the game's party list or hub grouping. |
+| `PartySelectorConsoleView.MoveCharacter` | In exploration, move the focused portrait across the full selector and save the shared order instead of queuing the page-based native swap. |
+| `PartySelectorConsoleView.OnFocusChanged`, `DestroyViewImplementation` | Scroll the row to reveal focused portraits and reset the offset on close. |
 
 ## Formations
 
@@ -42,7 +47,7 @@ For Rogue Trader PC 1.7.2.2549, single-player. This lists the Harmony targets in
 |---|---|
 | `PartyAutoFormationHelper.Setup` | Compact automatic formations for larger groups. |
 | `PartyFormationManager.SureCustomFormation`, `ResetCustomFormation`, `Player.OnPreSave` | Expand custom formation storage, reset mappings and save positions by character. |
-| `PartyFormationCustom.GetOffset`, `SetOffset`, `BlueprintPartyFormation.GetOffset` | Read and write custom positions and provide offsets beyond the built-in preset slots. |
+| `PartyFormationCustom.GetOffset`, `SetOffset`, `BlueprintPartyFormation.GetOffset` | Read and write custom positions and provide offsets beyond the built-in preset slots. Skip managed edits if the character slot cannot be verified. |
 | `FormationCharacterBaseView.SetupPosition`, `DestroyViewImplementation`, `FormationVM.CurrentFormationChanged`, `OnFormationSelectedEntityChange` | Display scaled positions and preserve edits across formation changes. |
 | `FormationPCView.BindViewImplementation`, `DestroyViewImplementation`, `FormationCharacterDragComponent.OnDrag` | Manage PC zoom controls, grid scaling and drag coordinates. |
 | `FormationConsoleView.BindViewImplementation`, `DestroyViewImplementation`, `FormationCharacterConsoleView.GetPosition`, `MoveCharacter` | Keep gamepad navigation and position edits aligned with the scaled grid. |
@@ -64,8 +69,10 @@ For Rogue Trader PC 1.7.2.2549, single-player. This lists the Harmony targets in
 - `ShowBanter.RunAction` and `ListBarkBanterEvaluator.GetWeightedBarkBanters` capture eligible location choices while preserving the original first selection.
 - `BarkBanterController.HandleBarkBanter` and `Tick` track playback and schedule remaining eligible conversations. Generic banters are outside the queue.
 
-**Extended diagnostics** Disabled by default. Restart after changing the setting. The following 13 observer hooks log events. Turning them off leaves the gameplay patches on shared methods in place.
+**Extended diagnostics** Disabled by default. Restart after changing the setting. The following diagnostic groups log events. Turning them off leaves the gameplay patches on shared methods in place.
 
+- `PartyVM.SelectShiftedCharacter` and `SelectionManagerPC.SelectUnit` trace keyboard requests, the two lists around the native selection filter, pet redirects and the resulting selection. A separate diagnostic transpiler observes the lists without changing them.
+- `PartyVM.SelectNeighbour` traces controller requests and selection immediately and one frame later. The controller HUD also logs page contents, arrow placement and eligible target indices in extended mode.
 - `PartyCharacterPCView.SetSelected` tracks portrait highlighting.
 - `Player.AddCompanion`, `RemoveCompanionInternal`, `Recruit.RunAction` and `Recruit.ShowPartyInterface` trace roster changes and recruitment.
 - `EtudesSystem.StartEtudeInternal`, `InternalMarkCompleted`, `UnstartEtude`, `HandleQuestObjectiveStarted`, `HandleQuestObjectiveBecameVisible`, `HandleQuestObjectiveCompleted`, `HandleQuestObjectiveFailed` and `TurnController.OnAreaDidLoad` trace relevant story and objective changes during companion recovery.

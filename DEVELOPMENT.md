@@ -1,6 +1,6 @@
 # Expanded Retinue development
 
-Version 0.4.6 passed offline tests on Rogue Trader PC 1.7.2.2549. In repeated in-game tests, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
+Version 0.4.7 passed offline tests on Rogue Trader PC 1.7.2.2639. In-game tests covered keyboard and controller cycling, combat reserve visibility and controller portrait order across saves and reloads. Version 0.4.6 also loaded successfully on that build. In repeated 0.4.6 in-game tests on 1.7.2.2549, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. Check [Info.json](src/Info.json) and the installed build before relying on these findings. See the [player guide](src/README.md) and [changelog](src/README.txt).
 
 Work from the directory containing `src`. The original workspace also contains historical release directories, including `release0326`. Check the Git root, branch and staged changes before publishing. Include this document at the repository root when preparing a source snapshot.
 
@@ -45,6 +45,33 @@ Keep the v1 record layout for compatibility. Book.Decode consumes the retired fi
 ### Portrait order and scrolling
 
 **Observed** [`Portraits.cs`](src/Portraits.cs). Early forced refresh snapped drags back. Recycling after scrolling could show Jae while selecting Lavinia highlighted that slot. Verify drag, scroll away and back, world selection, clicks and identity. Save-specific order added in 0.3.7, combat filtering in 0.3.8. Transitions, save reload and mid-fight reload were replayed. Keep the full order through filtering. Names in [`Verify.cs`](src/Verify.cs) are fixtures.
+
+**Temporary combat order (0.4.7)** The deployment trace showed Abelard in slot 4 after a drag while cycling still used slot 7. Both Sync and CycleGroup read the exploration order until the first accepted combat edit. Swap and drop then merge only the visible page into a temporary order, including pets. Never write combat edits to the save. Clear on exit even without held units, and on unload or load. Test paging, a mid-combat reload and exploration restoration with and without reserves.
+
+**Keyboard diagnostics** Search for `Cycle #`. A positive shift means next, a negative shift means previous. Recursive pet skips share the input ID. Compare the page slots and X positions with saved IDs, supplied order and the actual selectable list. The expected candidate precedes pet handling. Repeated attempts can show a pet redirecting to its owner. A later request can supersede a next-frame sample, so check the latest ID. The keyboardLog group is isolated and disabled by default.
+
+### Controller HUD (0.4.7)
+
+In 1.7.2.2639 SurfaceHUDConsoleView.AddCombatInput enables PartyConsoleView.AddInput during deployment. SelectNeighbour calls GetNeighbour with index -1, then clicks the returned slot. Native lookup searches only the current page. A held unit can reach our Clicked guard and be rejected before the old click trace. The previous logs cannot establish the cause of every missed press.
+
+Use the shared StartIndex filter only for the bound gamepad HUD. Inventory and augmentations use six slots and retain native layout. On the bridge to Reliquary transition the layout trace stopped at 6 until L2 closed with 17. PartyVM.SetGroup sets StartIndex without raising UpdateViewLayout. Schedule a coalesced two-frame refresh on the still-bound HUD when that happens.
+
+PartyVM.UpdateConsoleGroup fills SelectorCharactersVM from the full party. PartySelectorConsoleView.MoveCharacter normally calls SwitchCharacter, which looks up neighbours in the 12 HUD slots. For field exploration use PadRoster for both views, rebind the two selector items, focus the moved unit and merge stable IDs into the existing order. Never write ActualGroup. Keep the hub's remote row grouping. After focus changes, measure the item against the root canvas after grid layout and undo any horizontal offset on close.
+
+In game check `Pad roster refresh` after the transition without opening L2. Compare `Pad page` with `Pad selector roster`. Use the D-pad to both ends, move across slot 12 in both directions, release, reopen, save and reload with mouse input. Look for `Pad selector request`, `move`, `focus` and any `stale` lines. Confirm the selected portrait remains visible and the inventory bar keeps its original layout.
+
+Test a roster above 12, then deploy with reserves and cycle both ways across a pet and wrap. Compare `Pad #` target indices with the filtered roster and next frame selection. These requests start at SelectNeighbour, so undelivered hardware events are invisible. Check `Pad page`, `Pad arrow` and the rendered edges before and after combat. Offline tests cover indices and hook signatures. Arrow geometry needs in-game confirmation.
+
+The first HUD arrow test measured a +448.1 UI unit shift from the prefab position. Aligning the RectTransform to the edge left visible artwork overlapping the last portrait. The inventory reference and HUD screenshot differ by six 112-pixel slots. Use the live six-slot span (+504 UI units at the tested scale) relative to the original anchor, mirrored on the left. Restore the original anchor outside the HUD.
+
+### Reliability checks (0.4.7)
+
+- In 1.7.2.2639, FeatureCountableFlag.Retain increments Count before raising the feature event. SubscriptionManager normally catches subscriber exceptions. Fault injection covers escaping failures on both sides of the increment and preserves existing references. Never clear a shared flag wholesale.
+- Cache only the newline-delimited picker IDs by serialized value. Check live locks separately. Sync reuses party lists within one pass. Keep blocker and equipment recovery active each tick.
+- FormationCharacterVM.MoveCharacter queues PartyFormationOffsetGameCommand. Its execution may see a changed roster. Recheck membership for edits and saves even within a frame. Only unmanaged writes may fall back to the supplied index. Preserve native reads and the existing identity format. Test an absent companion returning after an edit and a preset switch.
+- Unexpected portrait and reserve failures are logged once per operation per session with diagnostics off. Keyboard cycling uses CycleGroup for SelectShiftedCharacter only. Filter reserves first, then use the same Ordered helper as Sync across the full roster before GetSelectableUnits. Keep the StartIndex setter on VisibleGroup and never reorder ActualGroup. Verify both directions after dragging a companion, reloading, crossing a page boundary and entering deployment.
+
+**Observed on 1.7.2.2639** During exploration, SelectionManagerPC.SelectUnit redirects a pet to its owner. The 33-request trace showed Heinrix to Zenith to Cassia and a repeated Solomorne to Abelard to Glaito to Solomorne loop. Filter pets only for keyboard cycling, even with no saved order. Mirror the native exception when TbActive and IsPreparationTurn are both true. Keep pets in saved order and paging.
 
 ### Combat exclusions
 
@@ -136,9 +163,9 @@ For ModFinder RT, zip the clean `package/ExpandedRetinue` folder with `Info.json
 
 `Settings.CaptureDiagnostics` captures the extended diagnostics setting at startup. The old XML fields `DebugLog` and `RecoveryLog` previously defaulted to true. Only `ExtendedDiagnostics` persists now. Ignore the retired `Act3Diagnostics` field from the two-toggle test build. Keep the active session separate from pending UI changes.
 
-Register observer-only hooks through `Main.InstallDiagnostics` with independent Harmony IDs. Extended mode adds portrait highlighting, four recruitment callbacks and eight Act 3 callbacks. Keep gameplay patches, error reporting and manual recovery independent. Guard expensive trace arguments before evaluating them.
+Register observer-only hooks through `Main.InstallDiagnostics` with independent Harmony IDs. Extended mode adds portrait highlighting, keyboard and controller cycling traces, four recruitment callbacks and eight Act 3 callbacks. Keep gameplay patches, error reporting and manual recovery independent. Guard expensive trace arguments before evaluating them.
 
-For a live check, restart after each change and inspect GameLogFull.txt for `portraitLog`, `recruitmentLog` and `recoveryLog` in extended mode. Expect none of those groups by default. Check ordinary recruitment and portrait synchronization in all modes.
+For a live check, restart after each change and inspect GameLogFull.txt for `portraitLog`, `keyboardLog`, `controllerLog`, `recruitmentLog` and `recoveryLog` in extended mode. Expect none of those groups by default. Check ordinary recruitment and portrait synchronization in all modes.
 
 ### Patch isolation (introduced in 0.4.3, updated for 0.4.4)
 

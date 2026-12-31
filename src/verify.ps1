@@ -9,7 +9,7 @@ $pkg=Join-Path $PSScriptRoot '..\package\ExpandedRetinue'
 New-Item -ItemType Directory -Force $test | Out-Null
 # Stub the settings and logging API for tests outside Unity.
 # Never put this stub in the game or in the distribution package.
-'namespace UnityModManagerNet { public class UnityModManager { public class ModEntry { public class ModLogger { public void Log(string text){} public void Error(string text){} } public ModLogger Logger=new ModLogger(); } public class ModSettings { public virtual void Save(ModEntry entry){} } } }' | Set-Content "$test\Stub.cs"
+'namespace UnityModManagerNet { public class UnityModManager { public class ModEntry { public class ModLogger { public void Log(string text){} public int Errors; public void Error(string text){Errors++;} } public ModLogger Logger=new ModLogger(); } public class ModSettings { public virtual void Save(ModEntry entry){} } } }' | Set-Content "$test\Stub.cs"
 Push-Location $managed
 try {
     dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -target:library "-out:$test\UnityModManager.dll" "$test\Stub.cs"

@@ -33,13 +33,10 @@ namespace DynamicFormationGrid
             bool failed;
             int checkedFrame=-1;
             internal bool dirty;
-            internal bool Prepare(PartyFormationCustom form,bool activate)
+            internal bool Load(Dictionary<string,object> list,bool activate)
             {
-                var player=Game.Instance?.Player;
-                var list=player?.Settings?.List;
-                if(list==null || !(Scale>0)) return false;
-                list.TryGetValue(key,out var stored);
-                if(stored!=null && !(stored is string)) return false;
+                if(list==null) return false;
+                if(list.TryGetValue(key,out var stored) && !(stored is string)) return false;
                 string value=stored as string;
                 if(settings!=list || value!=encoded)
                 {
@@ -58,8 +55,15 @@ namespace DynamicFormationGrid
                     if(!activate) return false;
                     book=new Book();
                 }
+                return true;
+            }
+            internal bool Prepare(PartyFormationCustom form,bool activate)
+            {
+                var player=Game.Instance?.Player;
+                if(!(Scale>0) || !Load(player?.Settings?.List,activate)) return false;
                 int frame=Time.frameCount;
-                if(!dirty && roster!=null && checkedFrame==frame && scale==Scale) return true;
+                // Queued edits and saves must recheck the roster even within a frame.
+                if(!activate && !dirty && roster!=null && checkedFrame==frame && scale==Scale) return true;
                 var party=player.PartyAndPets;
                 int count=0;
                 bool changed=roster==null;
@@ -130,18 +134,15 @@ namespace DynamicFormationGrid
             if(__0<0 || __0>=presets.Length || presets[__0].Type!=PartyFormationType.Custom) return;
             Game.Instance.Player.Settings?.List?.Remove(Space+presets[__0].AssetGuid.ToString());
         }
-        static bool MapEdit(PartyFormationCustom form,AbstractUnitEntity unit,ref int slot,out int count)
+        enum EditResolution { Native, Mapped, Unavailable }
+
+        static EditResolution MapEdit(bool managed,Roster roster,string id,ref int slot)
         {
-            count=0;
-            var s=Resolve(form,true);
-            if(s==null || unit==null) return true;
-            var r=s.roster;
-            if(!r.active.TryGetValue(unit.UniqueId,out var i)) return false;
-            slot=r.slot[i];
-            count=s.book.Count;
-            s.dirty=true;
-            s.Save();
-            return true;
+            if(!managed) return EditResolution.Native;
+            if(roster==null || string.IsNullOrEmpty(id) || !roster.active.TryGetValue(id,out var i))
+                return EditResolution.Unavailable;
+            slot=roster.slot[i];
+            return EditResolution.Mapped;
         }
     }
 }

@@ -14,7 +14,7 @@ using UnityEngine;
 
 namespace ExpandedRetinue
 {
-    internal static class Portraits
+    internal static partial class Portraits
     {
         static readonly ConditionalWeakTable<PartyVM,PartyPCView> Bars = new ConditionalWeakTable<PartyVM,PartyPCView>();
         const string OrderKey="ExpandedRetinue.Portraits.v1";
@@ -27,6 +27,26 @@ namespace ExpandedRetinue
         static WeakReference<PartyPCView> currentBar;
         static bool refresh,restoring;
         static int? explorationStart;
+        // Use the exploration order until the first accepted combat edit.
+        // Store IDs only, so rebuilding the bar never retains stale unit views.
+        static string combatOrder;
+        internal static bool HasCombatOrder => combatOrder!=null;
+        internal static bool ClearCombatOrder()
+        {
+            bool changed=combatOrder!=null;
+            combatOrder=null;
+            return changed;
+        }
+        static string ReadOrder(Dictionary<string,object> settings,bool combat)
+        {
+            if(combat && combatOrder!=null) return combatOrder;
+            return settings!=null && settings.TryGetValue(OrderKey,out var value) ? value as string : null;
+        }
+        static void WriteOrder(Dictionary<string,object> settings,bool combat,string next)
+        {
+            if(combat) combatOrder=next;
+            else settings[OrderKey]=next;
+        }
 
         static HarmonyMethod Patch(string name) => new HarmonyMethod(typeof(Portraits),name);
         internal static void InstallDiagnostics(Harmony h) =>
@@ -53,6 +73,8 @@ namespace ExpandedRetinue
                     postfix:Patch(nameof(Paged)),transpiler:Patch(nameof(FilterReads)));
                 h.Patch(AccessTools.DeclaredMethod(typeof(PartyVM),"SelectShiftedCharacter"),transpiler:Patch(nameof(FilterReads)));
                 Main.Mod.Logger.Log("PC portrait synchronization loaded.");
+                Main.PatchGroup("controllerPortraits",InstallPad);
+                Main.PatchGroup("controllerSelector",InstallSelector);
             }
             catch(Exception e)
             {
@@ -82,6 +104,7 @@ namespace ExpandedRetinue
 
         internal static void CancelRefresh()
         {
+            ClearCombatOrder();
             refresh=false;
             explorationStart=null;
         }
@@ -95,11 +118,16 @@ namespace ExpandedRetinue
             if(!refresh) return;
             try
             {
+                if(Game.Instance.IsControllerGamepad)
+                {
+                    if(TryRefreshPad()) refresh=false;
+                    return;
+                }
                 if(currentBar==null || !currentBar.TryGetTarget(out var bar) || bar==null ||
                    !(bar.GetViewModel() is PartyVM vm) || !Standard(vm)) return;
                 bool combat=Combat.HasReserves;
                 if(combat && !explorationStart.HasValue) explorationStart=start(vm);
-                int offset=combat?0:(explorationStart??0);
+                int offset=combat?0:(explorationStart??start(vm));
                 refresh=false;
                 if(!combat) explorationStart=null;
                 if(Main.S.DebugLog) Main.Trace("Portraits "+(combat?"combat":"exploration")+" refresh, requested start="+offset);
@@ -107,13 +135,17 @@ namespace ExpandedRetinue
                 try { vm.SetStartIndex(offset); }
                 finally { restoring=false; }
             }
-            catch(Exception e) { refresh=false; Main.Trace("Portraits refresh failed: "+e); }
+            catch(Exception e) { refresh=false; Main.ReportOnce("Portraits refresh",e); }
         }
 
         // Scope the reduced group to paging and keyboard cycling. Both methods
         // must see the same count and units. Never edit SelectionCharacter.ActualGroup.
-        internal static IEnumerable<CodeInstruction> FilterReads(IEnumerable<CodeInstruction> instructions,ILGenerator generator)
+        internal static IEnumerable<CodeInstruction> FilterReads(IEnumerable<CodeInstruction> instructions,
+            ILGenerator generator,System.Reflection.MethodBase original)
         {
+            // Each consumer sees one stable list for all reads in this invocation.
+            var helper=AccessTools.Method(typeof(Portraits),original.Name=="SelectShiftedCharacter"
+                ? nameof(CycleGroup) : original.Name=="UpdateConsoleGroup" ? nameof(SelectorRoster) : nameof(VisibleGroup));
             var cached=generator.DeclareLocal(typeof(List<BaseUnitEntity>));
             int reads=0;
             foreach(var instruction in instructions)
@@ -124,7 +156,7 @@ namespace ExpandedRetinue
                 reads++;
                 yield return new CodeInstruction(OpCodes.Ldarg_0);
                 yield return new CodeInstruction(OpCodes.Ldloca,cached);
-                yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Portraits),nameof(VisibleGroup)));
+                yield return new CodeInstruction(OpCodes.Call,helper);
             }
             if(reads==0) throw new MissingMethodException("No portrait group reads found");
         }
@@ -135,16 +167,48 @@ namespace ExpandedRetinue
         static List<BaseUnitEntity> VisibleGroup(List<BaseUnitEntity> roster,PartyVM vm,ref List<BaseUnitEntity> cached)
         {
             if(cached!=null) return cached;
-            if(!Combat.HasReserves) return roster;
             try
             {
+                if(PadHud(vm,out _)) return cached=PadRoster(roster);
+                if(!Combat.HasReserves) return roster;
                 if(Standard(vm) && Bars.TryGetValue(vm,out var bar) && bar!=null &&
                    ReferenceEquals(bar.GetViewModel(),vm))
                     return cached=Participating(roster,Combat.IsHeld);
             }
-            catch(Exception e) { Main.Trace("Portraits filter failed: "+e.Message); }
+            catch(Exception e) { Main.ReportOnce("Portraits filter",e); }
             return roster;
         }
+        static List<BaseUnitEntity> CycleGroup(List<BaseUnitEntity> roster,PartyVM vm,ref List<BaseUnitEntity> cached)
+        {
+            var visible=VisibleGroup(roster,vm,ref cached);
+            if(cycle!=null) TraceRoster(roster,visible);
+            try
+            {
+                if(!Standard(vm) || !Bars.TryGetValue(vm,out var bar) || bar==null ||
+                   !ReferenceEquals(bar.GetViewModel(),vm) || children(bar).Count!=12 || vm.CharactersVM.Count!=12)
+                    return visible;
+                var player=Game.Instance.Player;
+                if(player==null || !visible.Contains(player.MainCharacterEntity) ||
+                   visible.Any(u=>u==null || u.IsDisposed)) return visible;
+                var saved=ReadOrder(player.Settings?.List,Combat.InPortraitCombat);
+                var turns=Game.Instance.TurnController;
+                bool deployment=turns?.TbActive==true && turns.IsPreparationTurn;
+                return CycleCandidates(visible,saved,Id,u=>u.IsPet,deployment);
+            }
+            catch(Exception e) { Main.ReportOnce("Portraits keyboard order",e); }
+            return visible;
+        }
+
+        // Outside deployment SelectUnit redirects a pet to its owner. A pet
+        // separated from its owner can therefore send cycling back into a loop.
+        // Filter only the keyboard input, including when no order is saved.
+        internal static List<T> CycleCandidates<T>(List<T> visible,string saved,Func<T,string> idOf,
+            Func<T,bool> isPet,bool deployment)
+        {
+            var candidates=deployment ? visible : visible.Where(u=>!isPet(u)).ToList();
+            return string.IsNullOrEmpty(saved) ? candidates : Ordered(candidates,saved,idOf) ?? candidates;
+        }
+
         static void Swapped(PartyPCView __instance) => Sync(__instance,"swap");
         static void Dragging(PartyCharacterPCView __instance)
         {
@@ -158,9 +222,9 @@ namespace ExpandedRetinue
             try
             {
                 var bar=__instance.GetComponentInParent<PartyPCView>();
-                if(bar!=null && Pending.TryGetValue(bar,out _)) return;
+                if(cycle==null && bar!=null && Pending.TryGetValue(bar,out _)) return;
                 if(bar!=null && bar.GetViewModel() is PartyVM)
-                    Main.Trace($"Portraits highlight {__instance.UnitEntityData?.CharacterName} X={__instance.RectTransform.localPosition.x:F1}");
+                    Main.Trace($"{cycle?.Tag} Portraits highlight {__instance.UnitEntityData?.CharacterName} X={__instance.RectTransform.localPosition.x:F1}");
             }
             catch(Exception e) { Main.Trace("Portraits highlight check failed: "+e.Message); }
         }
@@ -261,7 +325,7 @@ namespace ExpandedRetinue
                         string.Join(", ",views.Select((v,i)=>v.UnitEntityData?.CharacterName+"@"+x[i].ToString("F1"))));
                 }
             }
-            catch(Exception e) { Main.Trace("Portraits layout check failed: "+e); }
+            catch(Exception e) { Main.ReportOnce("Portraits layout check",e); }
         }
 
         // SelectionCharacter rebuilds ActualGroup from the roster between drag events.
@@ -279,6 +343,15 @@ namespace ExpandedRetinue
         // use the owner's stable ID for the game's single pet slot.
         static string Id(BaseUnitEntity unit) => unit.IsPet && unit.Master!=null
             ? "pet:"+unit.Master.UniqueId : unit.UniqueId;
+
+        // Reconstruct the full order across pages. Ambiguous identities must
+        // never collapse two units into one or change the native roster.
+        internal static List<T> Ordered<T>(List<T> roster,string saved,Func<T,string> idOf)
+        {
+            var ids=roster.Select(idOf).ToList();
+            if(ids.Any(string.IsNullOrEmpty) || ids.Distinct().Count()!=ids.Count) return null;
+            return Restore(saved,ids).Select(id=>roster[ids.IndexOf(id)]).ToList();
+        }
 
         internal static List<string> Restore(string saved,List<string> roster)
         {
@@ -320,17 +393,12 @@ namespace ExpandedRetinue
                 var settings=player?.Settings?.List;
                 if(settings==null) return;
                 var roster=Game.Instance.SelectionCharacter.ActualGroup;
-                bool combat=Combat.HasReserves;
-                if(combat)
-                {
-                    if(reason=="swap" || reason=="drop") return;
-                    roster=Participating(roster,Combat.IsHeld);
-                }
+                bool combat=Combat.InPortraitCombat;
+                if(Combat.HasReserves) roster=Participating(roster,Combat.IsHeld);
                 if(views.Count!=12 || models.Count!=views.Count ||
                    views.Any(v=>v==null || !v.IsBinded) || roster.Count==0 ||
                    roster.Any(u=>u==null || u.IsDisposed) || !roster.Contains(player.MainCharacterEntity)) return;
-                settings.TryGetValue(OrderKey,out var value);
-                var saved=value as string;
+                var saved=ReadOrder(settings,combat);
                 if(reason=="attach" && string.IsNullOrEmpty(saved)) return;
                 if(reason=="before")
                 {
@@ -341,9 +409,8 @@ namespace ExpandedRetinue
                 int first=start(vm);
                 int count=Math.Min(views.Count,roster.Count);
                 if(first<0 || first+count>roster.Count) return;
-                var ids=roster.Select(Id).ToList();
-                if(ids.Any(string.IsNullOrEmpty) || ids.Distinct().Count()!=ids.Count) return;
-                var group=Restore(saved,ids).Select(id=>roster[ids.IndexOf(id)]).ToList();
+                var group=Ordered(roster,saved,Id);
+                if(group==null) return;
                 if(reason=="swap" || reason=="drop")
                 {
                     var visible=views.Take(count).Select(v=>v.UnitEntityData).ToArray();
@@ -351,15 +418,15 @@ namespace ExpandedRetinue
                     if(accepted)
                     {
                         var next=Merge(saved,group.Select(Id).ToList());
-                        if(next!=saved) settings[OrderKey]=next;
+                        if(next!=saved) WriteOrder(settings,combat,next);
                     }
                     if(Main.S.DebugLog)
-                        Main.Trace($"Portraits {reason} start={first} captured={accepted} slots="+
+                        Main.Trace($"Portraits {reason} start={first} captured={accepted} combat={combat} temporary={HasCombatOrder} slots="+
                             string.Join(", ",visible.Select((v,i)=>(first+i+1)+"="+v?.CharacterName)));
                     return;
                 }
                 // Smaller service-window lists and transient groups belong to the game.
-                if(!combat && !restoring && saved==null && roster.Count<=views.Count) return;
+                if(!Combat.HasReserves && !restoring && saved==null && roster.Count<=views.Count) return;
                 var active=models.Take(count).ToList();
                 if(active.Any(m=>m.UnitEntityData==null) || models.Skip(count).Any(m=>m.UnitEntityData!=null) ||
                    !new HashSet<BaseUnitEntity>(active.Select(m=>m.UnitEntityData)).IsSubsetOf(roster)) return;
@@ -387,7 +454,7 @@ namespace ExpandedRetinue
                     string.Join(", ",views.Take(count).Select((v,i)=>(first+i+1)+"="+v.UnitEntityData?.CharacterName+
                         (wrong.Contains(i)?" expected "+group[first+i].CharacterName:""))));
             }
-            catch(Exception e) { Main.Trace("Portraits "+reason+" failed: "+e); }
+            catch(Exception e) { Main.ReportOnce("Portraits "+reason,e); }
         }
     }
 }

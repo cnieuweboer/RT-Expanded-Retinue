@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.4.6.0")]
+[assembly: AssemblyVersion("0.4.7.0")]
 
 namespace ExpandedRetinue
 {
@@ -49,6 +49,11 @@ namespace ExpandedRetinue
         internal static int Limit() => S.Expand ? Math.Max(6, Math.Min(S.Maximum,PartyCapacity)) : 6;
         static int InitialLimit() => S.Remember ? Limit() : 6;
         internal static void Trace(string message) { if (S.DebugLog) Mod.Logger.Log(message); }
+        static readonly HashSet<string> reported=new HashSet<string>(StringComparer.Ordinal);
+        internal static void ReportOnce(string operation,Exception error)
+        {
+            if(reported.Add(operation)) Mod.Logger.Error(operation+" failed. "+error);
+        }
         internal static HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(Main),name);
         internal static void PatchGroup(string id,Action<Harmony> install) =>
             TryGroup("expandedretinue."+id,install,Mod.Logger.Log,Mod.Logger.Error);
@@ -72,6 +77,8 @@ namespace ExpandedRetinue
         {
             if(!S.DebugLog) return;
             install("portraitLog",Portraits.InstallDiagnostics);
+            install("keyboardLog",Portraits.InstallKeyboardDiagnostics);
+            install("controllerLog",Portraits.InstallPadDiagnostics);
             install("recruitmentLog",Recruitment.InstallDiagnostics);
             install("recoveryLog",Recruitment.InstallRecoveryDiagnostics);
         }
