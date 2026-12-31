@@ -1,4 +1,4 @@
-# Expanded Retinue 0.4.9
+# Expanded Retinue 0.4.10
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 

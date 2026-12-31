@@ -1,4 +1,4 @@
-# Expanded Retinue 0.4.9 compatibility notes
+# Expanded Retinue 0.4.10 compatibility notes
 
 For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in the distributed build. Two mods can patch the same method successfully. The main risks are competing party limits, replacing the same method body, or writing different values to the same formation or portrait order.
 
@@ -56,6 +56,7 @@ For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in
 
 | Harmony targets | Why |
 |---|---|
+| `FollowersFormationController.TickOnUnit` (prefix) | Retire a party pet's stale teleport after a stable, height-only landing mismatch. Requests a native refresh without moving the pet or clearing other followers' orders. |
 | `WarhammerNodeLink.CanStartTraverse`, `WarhammerNodeLinkTraverser.AllowOtherToUseLink` getter | Limit the delay before the next climber can ascend. Descent timing stays native. |
 | `UnitAnimationActionTraverseNodeLink.OnStart`, `StartClip` | Adjust bird ascent playback per traversal without editing shared animation clips. |
 | `CommandTranslocateParty.Distribute`, `CommandTranslocateParty.OnRun`, `CommandMoveParty.OnRun` and the generated per-unit callback inside each `OnRun` | Track the scene and adjust overlapping destinations, including platform boarding. Transpilers modify distribution and the callbacks. |

@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityModManagerNet;
 using Character = Kingmaker.Code.UI.MVVM.VM.GroupChanger.GroupChangerCharacterVM;
 using Entry = UnityModManagerNet.UnityModManager.ModEntry;
-[assembly: AssemblyVersion("0.4.9.0")]
+[assembly: AssemblyVersion("0.4.10.0")]
 
 namespace ExpandedRetinue
 {
@@ -124,6 +124,7 @@ namespace ExpandedRetinue
             var ascent = new Harmony("expandedretinue.ascent");
             try { Ascent.Install(ascent); entry.Logger.Log($"Maximum ascent wait loaded ({Ascent.LimitText})."); }
             catch(Exception e) { ascent.UnpatchAll(ascent.Id); entry.Logger.Error("Maximum ascent wait unavailable. " + e); }
+            PatchGroup("petTeleport",PetTeleport.Install);
             Portraits.Install();
             Recruitment.Install();
             Combat.Install();

@@ -24,6 +24,36 @@ class Verify {
         try { Run(); return 0; } catch(Exception e) { Console.WriteLine(e); return 1; }
     }
     const BindingFlags Flags=BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;
+    static void VerifyPetTeleport(Assembly asm,Assembly code) {
+        var type=asm.GetType("ExpandedRetinue.PetTeleport",true);
+        var height=type.GetMethod("HeightOnly",Flags);
+        var kind=height.GetParameters()[0].ParameterType;
+        var target=new Vector3(83.89806f,-5.032f,150.0362f);
+        var landed=new Vector3(target.x,-5.048f,target.z);
+        bool Match(Vector3 p,string action="Teleport") =>
+            (bool)height.Invoke(null,new object[]{Enum.Parse(kind,action),target,p});
+        if(!Match(landed) || !Match(target+new Vector3(0,.065f,0)) ||
+           Match(target) || Match(landed,"Move") || Match(landed+new Vector3(.001f,0,0)) ||
+           Match(landed+new Vector3(0,0,.001f)) || Match(target+new Vector3(0,.11f,0)) ||
+           Match(target+new Vector3(0,-.11f,0)) || Match(target+new Vector3(0,.000001f,0)))
+            throw new Exception("Teleport landing tolerance");
+        var state=Activator.CreateInstance(type.GetNestedType("Landing",BindingFlags.NonPublic),true);
+        var ready=state.GetType().GetMethod("Ready",BindingFlags.NonPublic|BindingFlags.Instance);
+        bool Check(double time,Vector3 goal,Vector3 p) =>
+            (bool)ready.Invoke(state,new object[]{goal,p,time});
+        var other=landed+new Vector3(0,.01f,0);
+        if(Check(1,target,landed) || Check(1.25,target,landed) || Check(1.31,target,other) ||
+           Check(1.55,target,other) || Check(1.62,landed,other) || Check(1.8,landed,other) ||
+           !Check(1.96,landed,other) || Check(3,landed,other) || Check(2,landed,other))
+            throw new Exception("Teleport settling and timer resets");
+        var h=new Harmony("test.retinue.petlanding");
+        try {
+            type.GetMethod("Install",Flags).Invoke(null,new object[]{h});
+            var tick=AccessTools.DeclaredMethod(code.GetType("Kingmaker.Controllers.Units.FollowersFormationController"),"TickOnUnit");
+            if(!Harmony.GetPatchInfo(tick).Prefixes.Any(p=>p.owner==h.Id)) throw new Exception("Pet hook");
+        } finally { h.UnpatchAll(h.Id); }
+        Console.WriteLine("Pet teleport landing offsets, exclusions, timer resets and hook passed.");
+    }
     [MethodImpl(MethodImplOptions.NoInlining)]
     static void Run() {
         var asm=Assembly.Load("ExpandedRetinue");
@@ -31,6 +61,7 @@ class Verify {
         var scenes=asm.GetType("ExpandedRetinue.Scenes");
         var code=Assembly.Load("Code");
         VerifyBirds(asm,code);
+        VerifyPetTeleport(asm,code);
         // Resolve both call sites in the compiled DLL. Hook installation alone
         // does not load these bodies until the first reserve enters combat.
         var hold=asm.GetType("ExpandedRetinue.Combat+Hold",true);
