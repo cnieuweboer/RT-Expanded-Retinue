@@ -102,6 +102,7 @@ namespace DynamicFormationGrid
         float minScale,scale;
         bool resizing,disposed;
         internal int Preset {get; private set;}=-1;
+        object displayedFormation;
         internal FormationLayout(RectTransform area,List<T> views)
         {
             this.area=area; this.views=views;
@@ -166,8 +167,11 @@ namespace DynamicFormationGrid
         {
             if(disposed || vm==null || views.Count==0 || views.Count!=vm.Characters.Count) return;
             area.localScale=Vector3.one; // supersede native vertical-only shrink
-            int preset=Game.Instance.Player.FormationManager.CurrentFormationIndex;
-            bool rebuild=preset!=Preset;
+            var manager=Game.Instance.Player.FormationManager;
+            int preset=manager.CurrentFormationIndex;
+            // Reset replaces the custom instance without changing the preset index.
+            var formation=manager.IsCustomFormation ? manager.CurrentFormation : null;
+            bool rebuild=preset!=Preset || !ReferenceEquals(formation,displayedFormation);
             Vector2 origin=vm.Characters[0].OffsetPosition;
             for(int i=0;i<views.Count;i++)
             {
@@ -177,6 +181,7 @@ namespace DynamicFormationGrid
             }
             if(!rebuild) return;
             Preset=preset;
+            displayedFormation=formation;
             var r=Geometry.Frame(points);
             r.position+=origin;
             board.sizeDelta=r.size;

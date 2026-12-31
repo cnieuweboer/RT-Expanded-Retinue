@@ -14,10 +14,35 @@ namespace DynamicFormationGrid
     {
         const string Space="DynamicFormationGrid.v1.";
         static readonly ConditionalWeakTable<PartyFormationCustom,Session> sessions=new ConditionalWeakTable<PartyFormationCustom,Session>();
-        static void Register(BlueprintPartyFormation __0,PartyFormationCustom __result)
+        // Reset removes just the selected entry before calling SureCustomFormation.
+        // A deserialized formation can be new to our session but is never a new entry.
+        static void CheckNewPreset(BlueprintPartyFormation __0,
+            Dictionary<BlueprintPartyFormation,PartyFormationCustom> ___m_CustomFormations,out bool __state)
         {
-            if(__result!=null && !sessions.TryGetValue(__result,out _))
-                sessions.Add(__result,new Session{key=Space+__0.AssetGuid.ToString()});
+            __state=___m_CustomFormations!=null && __0!=null && !___m_CustomFormations.ContainsKey(__0);
+        }
+        static void Register(PartyFormationManager __instance,BlueprintPartyFormation __0,PartyFormationCustom __result,bool __state)
+        {
+            if(__result==null || sessions.TryGetValue(__result,out _)) return;
+            string guid=__0.AssetGuid.ToString();
+            string key=Space+guid;
+            sessions.Add(__result,new Session{key=key});
+            if(!__state) return;
+            try
+            {
+                var player=Game.Instance?.Player;
+                if(player==null || !ReferenceEquals(player.FormationManager,__instance) ||
+                   player.Settings?.List?.ContainsKey(key)!=false) return;
+                int count=0;
+                foreach(var unit in player.PartyAndPets)
+                    if(unit.IsDirectlyControllable) count++;
+                var slots=Geometry.Preset(guid,count,Scale);
+                if(slots==null) return;
+                positions.SetValue(__result,slots);
+                if(ExpandedRetinue.Main.S.DebugLog)
+                    ExpandedRetinue.Main.Trace($"Formation preset {guid} generated {count} positions.");
+            }
+            catch(Exception e) { ExpandedRetinue.Main.ReportOnce("Formation preset",e); }
         }
 
         sealed class Session

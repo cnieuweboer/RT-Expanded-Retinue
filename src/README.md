@@ -1,4 +1,4 @@
-# Expanded Retinue 0.4.7
+# Expanded Retinue 0.4.8
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
@@ -6,7 +6,7 @@ A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. K
 
 See [Compatibility notes](COMPATIBILITY.md) for the patched methods, what they change and where other mods may overlap.
 
-Version 0.4.7 passed offline tests on Rogue Trader PC 1.7.2.2639. In-game tests covered keyboard and controller cycling, combat reserve visibility and controller portrait order across saves and reloads. Version 0.4.6 also loaded successfully on that build. In repeated 0.4.6 in-game tests on 1.7.2.2549, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
+Version 0.4.8 passed offline tests on Rogue Trader PC 1.7.2.2639. All five editable presets generated 13 positions each during in-game reset tests. Offline checks covered 7 through 48 positions. In-game tests of 0.4.7 covered keyboard and controller cycling, combat reserve visibility and controller portrait order across saves and reloads. Version 0.4.6 also loaded successfully on that build. In repeated 0.4.6 in-game tests on 1.7.2.2549, both active companions received Teamwork from Tactical Analyser with the rest of the party in reserve. The Vigil Castle encounter still needs live verification. On 0.4.5, both Deadly Gardens entrance conversations played in sequence with Banters Diversity 1.6 installed. Version 0.4.4 was tested in game for formation movement and the PC formation editor. Earlier tests on 0.4.1 covered save reloads and returning companions. Restoring multiple Navigators still needs in-game verification. It uses the tile blocker changes introduced in 1.7.2.2442. If you are still on the game build immediately before 1.7.2.2442, keep Expanded Retinue 0.3.8. Existing settings and saves require no conversion.
 
 ## Install
 
@@ -58,6 +58,8 @@ Choose 0.20 to 2.00 seconds in 0.05-second steps. Raise the maximum if climbers 
 Under Movement, **Normalize bird animation speed for ascending stairs** is on by default. Turn it off to restore the original uphill animations without changing downhill timing or the wait slider. With normalization enabled, the Psyber Raven and Cyber Eagle spend at most 0.75 seconds each on their long entry and exit animations. The mod speeds up those clips to fit. Flight speed and the game's queue rules stay unchanged. This works independently of party size and requires no diagnostic mod.
 
 ## Large formations
+
+Select one of the five editable presets and press **Reset** to rebuild it for the current party. Above six characters, new and reset presets use two files, a wedge, staggered ranks, linked diamonds or a hollow perimeter. They grow toward the rear with at most five characters across. You can still drag characters farther apart. Changing the roster preserves edits, so reset again if you want to rebalance the rows.
 
 The party limit is adjustable from 6 to 24 selectable characters including the Rogue Trader. The default is 12. Limits above 16 are experimental. Modded companions have not been tested in-game. The grid accommodates 48 positions. The editor uses the game’s directly controllable roster. Pets follow their owners through the game’s own movement system. Auto keeps the game's role assignments and balances crowded rows. Fixed and custom presets gain extra positions as needed.
 

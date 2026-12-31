@@ -11,6 +11,35 @@ function Confirm-GridTest([bool]$ok,[string]$what){
     if(!$ok){throw $what}
     $script:checks++
 }
+$preset=$geometry.GetMethod("Preset",40)
+$shapes=@('71bb427a43932424a803f68253d57197','bb3d357f04e7e7b439ddd36c2b123877',
+    '89afd2b7af61273478e0b8584ae2c60b','cdb4a0c6f7c2faf4f9bfb142ca4caee5','a38b14ca3fb0c05409c5c8e45fb5687c')
+foreach($id in $shapes){
+    foreach($n in 1,6,49){
+        Confirm-GridTest ($null -eq $preset.Invoke($null,@($id,$n,[float]0.85))) "Unexpected preset override"
+    }
+    foreach($s in 0.4,0.85,1.7){
+        foreach($n in 7..48){
+            $a=$preset.Invoke($null,@($id,$n,[float]$s))
+            Confirm-GridTest ($a.Length -eq $n) "Preset count $id $n"
+            $seen=@{}
+            $rows=@{}
+            foreach($v in $a){
+                # Twice the pitch index handles half-slot offsets in centred even rows.
+                $x=[math]::Round($v.x*$s*80/69)
+                $y=[math]::Round($v.y*$s*40/69)
+                Confirm-GridTest ([math]::Abs($x) -le 4 -and $y -le 0) "Preset width or facing $id $n"
+                Confirm-GridTest ([math]::Abs($v.x*$s*80/69-$x) -lt 0.001 -and [math]::Abs($v.y*$s*40/69-$y) -lt 0.001) "Preset pitch"
+                Confirm-GridTest (!$seen["$y,$x"] -and !$seen["$y,$($x-1)"] -and !$seen["$y,$($x+1)"]) "Crowded preset $id $n"
+                $seen["$y,$x"]=$true
+                $rows["$y"]+=$x
+            }
+            foreach($sum in $rows.Values){Confirm-GridTest ($sum -eq 0) "Off-centre rank $id $n"}
+        }
+    }
+}
+Confirm-GridTest ($null -eq $preset.Invoke($null,@('other',24,[float]0.85))) "Unknown preset"
+"Verified all five presets at 7-48 units and three scales, spacing, symmetry and width."
 foreach($s in 0.4,1,1.7){
     [UnityEngine.Vector2[]]$src=@([UnityEngine.Vector2]::new(0,0),[UnityEngine.Vector2]::new(-1.11,0.135),[UnityEngine.Vector2]::new(2,-3))
     $prev=$src

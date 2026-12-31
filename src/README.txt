@@ -1,8 +1,15 @@
-EXPANDED RETINUE  0.4.7
+EXPANDED RETINUE  0.4.8
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.4.8
+
+The five editable formations now use compact layouts when first created
+or reset with more than six characters. Rows are at most five across.
+Reset also fits the new layout in the editor. Existing saved layouts
+stay intact until you reset that preset. Auto is unchanged.
 
 NEW IN 0.4.7
 

@@ -44,7 +44,7 @@ namespace DynamicFormationGrid
         {
             positions=AccessTools.Field(typeof(PartyFormationCustom),"m_Positions");
             if(positions?.FieldType!=typeof(Vector2[])) throw new MissingFieldException("Custom formation storage");
-            Hook<PartyFormationManager>(h,"SureCustomFormation",null,nameof(Register));
+            Hook<PartyFormationManager>(h,"SureCustomFormation",nameof(CheckNewPreset),nameof(Register));
             Hook<PartyFormationManager>(h,"ResetCustomFormation",nameof(ResetIdentities));
             Hook<Player>(h,"OnPreSave",nameof(SaveIdentities));
             Hook<PartyFormationCustom>(h,"GetOffset",nameof(ReadCustom));

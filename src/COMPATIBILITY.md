@@ -1,4 +1,4 @@
-# Expanded Retinue 0.4.7 compatibility notes
+# Expanded Retinue 0.4.8 compatibility notes
 
 For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in the distributed build. Two mods can patch the same method successfully. The main risks are competing party limits, replacing the same method body, or writing different values to the same formation or portrait order.
 
@@ -46,7 +46,7 @@ For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in
 | Harmony targets | Why |
 |---|---|
 | `PartyAutoFormationHelper.Setup` | Compact automatic formations for larger groups. |
-| `PartyFormationManager.SureCustomFormation`, `ResetCustomFormation`, `Player.OnPreSave` | Expand custom formation storage, reset mappings and save positions by character. |
+| `PartyFormationManager.SureCustomFormation`, `ResetCustomFormation`, `Player.OnPreSave` | Generate compact positions on creation or reset of the five standard editable presets for larger parties. Expand storage, reset only the selected mapping and save positions by character. Mods replacing defaults on these same blueprints can compete for the initial positions. |
 | `PartyFormationCustom.GetOffset`, `SetOffset`, `BlueprintPartyFormation.GetOffset` | Read and write custom positions and provide offsets beyond the built-in preset slots. Skip managed edits if the character slot cannot be verified. |
 | `FormationCharacterBaseView.SetupPosition`, `DestroyViewImplementation`, `FormationVM.CurrentFormationChanged`, `OnFormationSelectedEntityChange` | Display scaled positions and preserve edits across formation changes. |
 | `FormationPCView.BindViewImplementation`, `DestroyViewImplementation`, `FormationCharacterDragComponent.OnDrag` | Manage PC zoom controls, grid scaling and drag coordinates. |

@@ -18,6 +18,7 @@ function Confirm-Hook([string]$type,[string]$name,[string]$patches){
         foreach($param in $method.Parameters){
             $actual=$param.ParameterType.FullName.TrimEnd('&')
             $expected=switch -Regex ($param.Name){
+                '^__state$' {'System.Boolean'}
                 '^__instance$' {$types[0].FullName}
                 '^__result$' {$target.ReturnType.FullName}
                 '^__[0-9]+$' {$target.Parameters[[int]$param.Name.Substring(2)].ParameterType.FullName}
