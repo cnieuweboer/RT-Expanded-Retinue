@@ -14,6 +14,14 @@ function Confirm-GridTest([bool]$ok,[string]$what){
 $preset=$geometry.GetMethod("Preset",40)
 $shapes=@('71bb427a43932424a803f68253d57197','bb3d357f04e7e7b439ddd36c2b123877',
     '89afd2b7af61273478e0b8584ae2c60b','cdb4a0c6f7c2faf4f9bfb142ca4caee5','a38b14ca3fb0c05409c5c8e45fb5687c')
+# One digit per rank, front to rear, in blueprint order above.
+$ranks=@{
+    7  = @('2221','1222','133','12121','322')
+    12 = @('222222','12333','1344','12121212','32223')
+    13 = @('2222221','12334','13432','121212121','42223')
+    24 = @(('2'*12),'1234455','1345452',('12'*8),'4222222224')
+    48 = @(('2'*24),'123444555555','134545454544',('12'*16),('4'+('2'*20)+'4'))
+}
 foreach($id in $shapes){
     foreach($n in 1,6,49){
         Confirm-GridTest ($null -eq $preset.Invoke($null,@($id,$n,[float]0.85))) "Unexpected preset override"
@@ -24,6 +32,7 @@ foreach($id in $shapes){
             Confirm-GridTest ($a.Length -eq $n) "Preset count $id $n"
             $seen=@{}
             $rows=@{}
+            $widths=@{}
             foreach($v in $a){
                 # Twice the pitch index handles half-slot offsets in centred even rows.
                 $x=[math]::Round($v.x*$s*80/69)
@@ -33,13 +42,26 @@ foreach($id in $shapes){
                 Confirm-GridTest (!$seen["$y,$x"] -and !$seen["$y,$($x-1)"] -and !$seen["$y,$($x+1)"]) "Crowded preset $id $n"
                 $seen["$y,$x"]=$true
                 $rows["$y"]+=$x
+                $widths[[int](-$y)]++
             }
             foreach($sum in $rows.Values){Confirm-GridTest ($sum -eq 0) "Off-centre rank $id $n"}
+            if($ranks.ContainsKey($n)){
+                $actual=($widths.Keys | Sort-Object | ForEach-Object {$widths[$_]}) -join ''
+                Confirm-GridTest ($actual -eq $ranks[$n][$shapes.IndexOf($id)]) "Rank pattern $id $n $actual"
+            }
+            if($id -eq $shapes[3] -or $id -eq $shapes[4]){
+                foreach($row in $widths.Keys){
+                    if($widths[$row] -ne 2) {continue}
+                    if($id -eq $shapes[4] -and ($row -eq 0 -or $row -eq $widths.Count-1)){continue}
+                    $half=if($id -eq $shapes[3]){2}else{[math]::Min(4,[int]$widths[0])}
+                    Confirm-GridTest ($seen["$(-$row),$half"] -and $seen["$(-$row),$(-$half)"]) "Diamond or perimeter gap $n $row"
+                }
+            }
         }
     }
 }
 Confirm-GridTest ($null -eq $preset.Invoke($null,@('other',24,[float]0.85))) "Unknown preset"
-"Verified all five presets at 7-48 units and three scales, spacing, symmetry and width."
+"Verified five preset shapes, diamond and perimeter gaps, 7-48 units and three scales."
 foreach($s in 0.4,1,1.7){
     [UnityEngine.Vector2[]]$src=@([UnityEngine.Vector2]::new(0,0),[UnityEngine.Vector2]::new(-1.11,0.135),[UnityEngine.Vector2]::new(2,-3))
     $prev=$src

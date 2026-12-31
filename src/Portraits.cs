@@ -244,8 +244,39 @@ namespace ExpandedRetinue
         }
         static void Paged(PartyVM __instance)
         {
+            // The console layout can already have rebound the page before PadPage.
+            try
+            {
+                if(PadHud(__instance,out _))
+                {
+                    RefreshPetLinks(__instance);
+                    if(Main.S.DebugLog) TracePadLinks(__instance);
+                    return;
+                }
+            }
+            catch(Exception e) { Main.ReportOnce("Controller pet links",e); }
             if(Bars.TryGetValue(__instance,out var bar) && bar!=null && ReferenceEquals(bar.GetViewModel(),__instance))
                 Sync(bar,"page");
+        }
+
+        static void RefreshPetLinks(PartyVM vm)
+        {
+            var map=labels(vm);
+            var active=new List<PartyCharacterVM>(vm.CharactersVM.Count);
+            foreach(var model in vm.CharactersVM)
+            {
+                // Clear unused slots too. SetUnitData(null) retains both references.
+                model.SetMasterVMReference(null);
+                model.SetPetVMReference(null);
+                int number=0;
+                if(model.UnitEntityData!=null)
+                {
+                    map.TryGetValue(model.UnitEntityData,out number);
+                    active.Add(model);
+                }
+                model.SetNumPetMasterLabelNumber(number);
+            }
+            linkPets(active);
         }
 
         // A drag calls SetAsLastSibling. Paging briefly disables every portrait,
@@ -414,7 +445,7 @@ namespace ExpandedRetinue
                 if(reason=="swap" || reason=="drop")
                 {
                     var visible=views.Take(count).Select(v=>v.UnitEntityData).ToArray();
-                    bool accepted=Capture(group,visible,first);
+                    bool accepted=Combat.CanEditOrder(combat) && Capture(group,visible,first);
                     if(accepted)
                     {
                         var next=Merge(saved,group.Select(Id).ToList());
@@ -437,15 +468,7 @@ namespace ExpandedRetinue
                 foreach(int i in changed) models[i].SetUnitData(group[first+i]);
                 foreach(int i in rebind) views[i].Unbind();
                 foreach(int i in rebind) views[i].Bind(models[i]);
-                var map=labels(vm);
-                foreach(var model in active)
-                {
-                    model.SetMasterVMReference(null);
-                    model.SetPetVMReference(null);
-                    map.TryGetValue(model.UnitEntityData,out int number);
-                    model.SetNumPetMasterLabelNumber(number);
-                }
-                linkPets(active);
+                RefreshPetLinks(vm);
                 if(reason=="attach") RestoreOrder(views);
                 FinishPage(bar,vm,count==views.Count?views:views.Take(count).ToList());
                 if(!Main.S.DebugLog) return;

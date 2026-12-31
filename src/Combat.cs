@@ -24,15 +24,16 @@ namespace ExpandedRetinue
         const string Key="ExpandedRetinue.Combat.v1";
         const string RequiredKey="ExpandedRetinue.Required.v1";
         const string OverrideKey="ExpandedRetinue.IgnoreLocks.v1";
-        static bool ready, busy, unloading;
+        static bool turnsReady, reservesReady, busy, unloading;
         static string previous, leader;
         static readonly HashSet<string> reserves=new HashSet<string>(StringComparer.Ordinal);
         static readonly Dictionary<BaseUnitEntity,Hold> held=new Dictionary<BaseUnitEntity,Hold>();
         // The bar follows actual holds, including quest overrides and pets.
         internal static bool HasReserves => !unloading && held.Count!=0;
         // A deployment drag is temporary even when the entire party fights.
-        internal static bool InPortraitCombat => HasReserves ||
-            (ready && !unloading && Game.Instance?.TurnController?.TurnBasedModeActive==true);
+        internal static bool InPortraitCombat => HasReserves || Game.Instance?.TurnController?.TurnBasedModeActive==true;
+        // Without exit/area cleanup we cannot safely retain a temporary order.
+        internal static bool CanEditOrder(bool combat) => !unloading && (!combat || turnsReady);
         internal static bool IsHeld(BaseUnitEntity unit) => unit!=null && held.ContainsKey(unit);
         static readonly List<BaseUnitEntity> release=new List<BaseUnitEntity>();
 
@@ -40,9 +41,9 @@ namespace ExpandedRetinue
         {
             // Cabin recovery and queued portrait refreshes share the turn lifecycle.
             // Neither requires the reserve admission, quest or occupancy hooks.
-            ready=Main.TryGroup("expandedretinue.turns",Turns,Main.Mod.Logger.Log,Main.Mod.Logger.Error) &&
-                  Main.TryGroup("expandedretinue.combat",Reserves,Main.Mod.Logger.Log,Main.Mod.Logger.Error);
-            if(ready)
+            turnsReady=Main.TryGroup("expandedretinue.turns",Turns,Main.Mod.Logger.Log,Main.Mod.Logger.Error);
+            reservesReady=turnsReady && Main.TryGroup("expandedretinue.combat",Reserves,Main.Mod.Logger.Log,Main.Mod.Logger.Error);
+            if(reservesReady)
                 Main.TryGroup("expandedretinue.randomtargets",
                     h=>Add(h,typeof(ContextActionOnAllUnitsInCombat),"FilterTargetsByStat",nameof(FilterRandomParty)),
                     Main.Mod.Logger.Log,Main.Mod.Logger.Error);
@@ -63,6 +64,7 @@ namespace ExpandedRetinue
         static void Turns(Harmony h)
         {
             Add(h,typeof(TurnController),"EnterTb",nameof(Enter));
+            Add(h,typeof(TurnController),"ExitTb",nameof(Exit),true);
             Add(h,typeof(TurnController),"OnAreaBeginUnloading",nameof(Unload));
             Add(h,typeof(TurnController),"OnAreaDidLoad",nameof(Loaded),true);
             Add(h,typeof(TurnController),"Tick",nameof(Tick));
@@ -72,7 +74,6 @@ namespace ExpandedRetinue
             Add(h,typeof(UnitCombatJoinController),"CanJoinCombat",nameof(Eligible),true);
             Add(h,typeof(UnitCombatJoinController),"ShouldStartCombat",nameof(Detect),true);
             Add(h,typeof(PartUnitCombatState),"JoinCombat",nameof(Join));
-            Add(h,typeof(TurnController),"ExitTb",nameof(Exit),true);
             Add(h,typeof(CustomGridNodeController),"GetUnitNodes",nameof(ReserveNodes));
             var accepted=AccessTools.GetDeclaredMethods(typeof(GroupChangerVM)).Single(m=>m.Name.EndsWith(".HandleAcceptChangeGroup"));
             h.Patch(accepted,prefix:new HarmonyMethod(typeof(Combat),nameof(CaptureRequired)));
@@ -182,7 +183,7 @@ namespace ExpandedRetinue
         }
         static bool Block(BaseUnitEntity unit)
         {
-            if(!ready || unloading || unit==null) return false;
+            if(!reservesReady || unloading || unit==null) return false;
             try
             {
                 var p=Game.Instance?.Player;
@@ -379,12 +380,14 @@ namespace ExpandedRetinue
         }
         static void Sync(bool active)
         {
-            if(!ready || busy) return;
+            if(!turnsReady || busy) return;
             busy=true;
             bool ending=!active && !unloading;
             bool changed=ending && Portraits.ClearCombatOrder();
             try
             {
+                // The finally block also refreshes a combat-only reorder without reserves.
+                if(!reservesReady) return;
                 var p=Game.Instance?.Player;
                 active=active && !unloading && Enabled(p) && reserves.Count>0 && Normal(p);
                 var party=active?p.Party:null;
@@ -446,7 +449,7 @@ namespace ExpandedRetinue
         {
             unloading=false;
             Portraits.ClearCombatOrder();
-            if(!ready) return;
+            if(!reservesReady) return;
             try
             {
                 var game=Game.Instance;
@@ -458,7 +461,8 @@ namespace ExpandedRetinue
         static void Tick(TurnController __instance)
         {
             if(unloading || busy) return;
-            if(ready && (__instance.TurnBasedModeActive || held.Count!=0 || Portraits.HasCombatOrder)) Sync(__instance.TurnBasedModeActive);
+            if((reservesReady && (__instance.TurnBasedModeActive || held.Count!=0)) ||
+               (!__instance.TurnBasedModeActive && Portraits.HasCombatOrder)) Sync(__instance.TurnBasedModeActive);
             if(__instance.TurnBasedModeActive) Mastiffs.ObserveCombat(Game.Instance);
             Portraits.RefreshIfNeeded();
         }
@@ -470,7 +474,7 @@ namespace ExpandedRetinue
             try
             {
                 GUILayout.Label("Combat party");
-                if(!ready) { GUILayout.Label("Combat party patches unavailable. See GameLogFull.txt."); return; }
+                if(!reservesReady) { GUILayout.Label("Combat party patches unavailable. See GameLogFull.txt."); return; }
                 var game=Game.Instance;
                 var p=game?.Player;
                 bool enabled=!unloading && p!=null && game.LoadedAreaState!=null && Enabled(p);

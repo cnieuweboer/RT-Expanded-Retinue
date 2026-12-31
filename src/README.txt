@@ -1,8 +1,17 @@
-EXPANDED RETINUE  0.4.8
+EXPANDED RETINUE  0.4.9
 Codex  |  Warhammer 40,000 Rogue Trader  |  PC, single-player
 
 Bring up to 24 characters on expeditions and choose who fights. The Rogue
 Trader counts toward the limit. Pets follow their owners automatically.
+
+NEW IN 0.4.9
+
+Keep the controller selector inside its frame and show the focused
+portrait when opening it. Fix the missing left arrow on the HUD.
+
+Refresh owner and pet links and number icons when the controller bar
+reuses portrait slots. Extended diagnostics now report those links.
+Keep combat portrait changes temporary even if reserve patches fail.
 
 NEW IN 0.4.8
 

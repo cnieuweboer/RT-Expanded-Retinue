@@ -23,6 +23,8 @@ namespace ExpandedRetinue
         static AccessTools.FieldRef<PartyConsoleView,PartyCharacterConsoleView[]> padViews;
         static AccessTools.FieldRef<PartyConsoleView,GameObject> leftArrow,rightArrow;
         static int padRequest;
+        static AccessTools.FieldRef<PartyCharacterVM,PartyCharacterVM> masterSlot,petSlot;
+        static int linkSample;
         sealed class ArrowHome { internal float x; }
         static readonly ConditionalWeakTable<RectTransform,ArrowHome> homes=new ConditionalWeakTable<RectTransform,ArrowHome>();
 
@@ -43,8 +45,36 @@ namespace ExpandedRetinue
 
         internal static void InstallPadDiagnostics(Harmony h)
         {
+            masterSlot=AccessTools.FieldRefAccess<PartyCharacterVM,PartyCharacterVM>("m_Master");
+            petSlot=AccessTools.FieldRefAccess<PartyCharacterVM,PartyCharacterVM>("m_Pet");
             h.Patch(AccessTools.DeclaredMethod(typeof(PartyVM),"SelectNeighbour",new[]{typeof(bool)}),
                 prefix:Patch(nameof(PadBegin)),postfix:Patch(nameof(PadEnd)));
+        }
+
+        static void TracePadLinks(PartyVM vm)
+        {
+            if(masterSlot==null || petSlot==null) return;
+            // Sample the final page after the game's reactive linked-state update.
+            int ticket=++linkSample;
+            DelayedInvoker.InvokeInFrames(()=>
+            {
+                try
+                {
+                    if(ticket!=linkSample || !PadHud(vm,out _)) return;
+                    var map=labels(vm);
+                    var slots=vm.CharactersVM;
+                    string Describe(PartyCharacterVM m)
+                    {
+                        int number=0;
+                        var unit=m.UnitEntityData;
+                        if(unit!=null) map.TryGetValue(unit,out number);
+                        int Slot(PartyCharacterVM related) => related==null ? 0 : slots.IndexOf(related)+1;
+                        return $"{unit?.CharacterName ?? "-"}(label={number} master={Slot(masterSlot(m))} pet={Slot(petSlot(m))} linked={m.IsLinked.Value})";
+                    }
+                    Main.Trace($"Pad links start={start(vm)} "+string.Join(", ",slots.Select((m,i)=>$"{i+1}={Describe(m)}")));
+                }
+                catch(Exception e) { Main.ReportOnce("Controller link diagnostics",e); }
+            },2);
         }
 
         static void PadAttach(PartyConsoleView __instance)
@@ -190,7 +220,9 @@ namespace ExpandedRetinue
             l.SetActive(left);
             r.SetActive(right);
             var views=padViews(bar);
-            if(left) PlaceArrow(l,views[0],views[6]); else RestoreArrow(l);
+            // Both arrows are anchored to the bar's left edge. Only the right
+            // arrow needs to travel when growing from six to twelve slots.
+            if(left && Main.S.DebugLog) Main.Trace($"Pad left arrow active={l.activeInHierarchy} x={((RectTransform)l.transform).anchoredPosition.x:F1}");
             if(right) PlaceArrow(r,views[PadSize-1],views[5]); else RestoreArrow(r);
             if(Main.S.DebugLog)
                 Main.Trace($"Pad page start={start(vm)} total={group.Count} held={Combat.HasReserves} left={left} right={right} slots="+

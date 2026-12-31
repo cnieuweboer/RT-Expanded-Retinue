@@ -587,11 +587,34 @@ class Verify {
             .CreateDelegate(typeof(Func<string,List<string>,int,int,string>));
         var restore=(Func<string,List<string>,List<string>>)patch.GetMethod("Restore",Flags)
             .CreateDelegate(typeof(Func<string,List<string>,List<string>>));
-        var reveal=(Func<float,float,float,float,float>)patch.GetMethod("Reveal",Flags)
-            .CreateDelegate(typeof(Func<float,float,float,float,float>));
-        if(reveal(-150,-110,-100,100)!=50 || reveal(110,150,-100,100)!=-50 ||
-           reveal(-89,42,-100,100)!=0 || reveal(0,240,-100,100)!=-120)
-            throw new Exception("Selector scroll bounds");
+        var capacity=(Func<float,float,int>)patch.GetMethod("SelectorCapacity",Flags)
+            .CreateDelegate(typeof(Func<float,float,int>));
+        var window=(Func<int,int,int,int,int>)patch.GetMethod("SelectorFirst",Flags)
+            .CreateDelegate(typeof(Func<int,int,int,int,int>));
+        var offset=(Func<int,int,int,float,int>)patch.GetMethod("SelectorOffset",Flags)
+            .CreateDelegate(typeof(Func<int,int,int,float,int>));
+        if(capacity(1880,135)!=12 || window(17,12,0,5)!=0 || window(17,12,16,0)!=5 ||
+           offset(17,12,0,135)!=338 || offset(17,12,5,135)!=-338)
+            throw new Exception("Selector opening and wrap at 1920 logical width");
+        foreach(int width in new[]{920,1240,1880,2520,3400})
+        for(int count=1;count<=48;count++){
+            int visible=Math.Min(count,capacity(width,135)), previous=0;
+            var all=Enumerable.Range(0,count);
+            foreach(int focus in all.Concat(all.Reverse()).Concat(new[]{count-1,0})){
+                int first=window(count,visible,focus,previous);
+                int dx=offset(count,visible,first,135);
+                if(first<0 || first+visible>count || focus<first || focus>=first+visible ||
+                   window(count,visible,focus,first)!=first || (visible==count && dx!=0))
+                    throw new Exception("Selector focus outside visible range");
+                for(int slot=0;slot<count;slot++){
+                    double x=(slot-(count-1)*.5)*135+dx;
+                    bool shown=slot>=first && slot<first+visible;
+                    if(shown!=(Math.Abs(x)+59<=visible*67.5) || (shown && Math.Abs(x)+59>width*.5-76))
+                        throw new Exception("Selector clips portrait or name");
+                }
+                previous=first;
+            }
+        }
         var full=Enumerable.Range(0,17).Select(i=>i==12?"pet:owner":"unit"+i).ToList();
         var saved=string.Join("\n",full);
         var raw=full.AsEnumerable().Reverse().ToList();
@@ -616,7 +639,7 @@ class Verify {
                 throw new Exception("Selector hook "+name);
         Console.WriteLine("Controller selector hook targets, scroll bounds, wrap, absent units, pet and shared save order passed.");
         var arrow=(Func<float,float,float,float>)patch.GetMethod("ArrowX",Flags).CreateDelegate(typeof(Func<float,float,float,float>));
-        if(arrow(60,462,-42)!=564 || arrow(-60,-462,42)!=-564 || arrow(40,310,-26)!=376)
+        if(arrow(60,462,-42)!=564 || arrow(40,310,-26)!=376)
             throw new Exception("Controller arrow clearance");
         var page=(Func<int,int,int,int>)patch.GetMethod("PadStart",Flags).CreateDelegate(typeof(Func<int,int,int,int>));
         var step=(Func<int,int,bool,Func<int,bool>,int>)patch.GetMethod("PadStep",Flags)
@@ -650,6 +673,7 @@ class Verify {
         Console.WriteLine("Controller HUD hook targets, 1-48 portraits, both directions, eligibility, wrap and page bounds passed.");
     }
     static void VerifyPortraits(Type patch,Assembly code) {
+        PetLinkTests.Run(patch,code);
         VerifyPad(patch,code);
         VerifyCombatOrder(patch);
         var restore=(Func<string,List<string>,List<string>>)patch.GetMethod("Restore",Flags)

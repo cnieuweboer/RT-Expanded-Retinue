@@ -1,4 +1,4 @@
-# Expanded Retinue 0.4.8 compatibility notes
+# Expanded Retinue 0.4.9 compatibility notes
 
 For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in the distributed build. Two mods can patch the same method successfully. The main risks are competing party limits, replacing the same method body, or writing different values to the same formation or portrait order.
 
@@ -21,7 +21,7 @@ For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in
 
 | Harmony targets | Why |
 |---|---|
-| `TurnController.EnterTb`, `Tick`, `ExitTb`, `OnAreaBeginUnloading`, `OnAreaDidLoad` | Manage reserve visibility, release, portrait refresh and area transitions. The cabin pet recovery also uses these lifecycle events. |
+| `TurnController.EnterTb`, `Tick`, `ExitTb`, `OnAreaBeginUnloading`, `OnAreaDidLoad` | Manage combat transitions, portrait refresh, reserve release and cabin pet recovery. Combat exit clears temporary portrait edits independently of reserve patch availability. |
 | `UnitCombatJoinController.CanJoinCombat`, `ShouldStartCombat`, `PartUnitCombatState.JoinCombat` | Keep reserved companions and their pets from triggering or joining fights. Quest overrides can keep a companion active. |
 | `CustomGridNodeController.GetUnitNodes` | Return an empty footprint for held noncombatants so their tiles remain usable. |
 | `ContextActionOnAllUnitsInCombat.FilterTargetsByStat` | Before stat comparison and the random draw, remove held units from the temporary candidate list when both `OnlyParty` and `ActionsOnRandomTarget` are true. This covers Challenge Issued, At Gunpoint and Tactical Analyser. It leaves group effects, cleanup and ordinary AI targeting alone. |
@@ -34,12 +34,12 @@ For Rogue Trader PC 1.7.2.2639, single-player. This lists the Harmony targets in
 |---|---|
 | `PartyPCView.BindViewImplementation`, `HandleSwitchPartyCharacters` | Restore portrait order and synchronize visible slots after swaps. Combat reordering stays in memory until combat ends or the area unloads. |
 | `PartyCharacterPCView.OnBeginDrag`, `OnEndDrag`, `PartyCharacterVM.HandleUnitClick` | Track dragging and keep clicks associated with the displayed unit. |
-| `PartyVM.StartIndex` setter, `PartyVM.SelectShiftedCharacter` | Transpilers make scrolling and keyboard selection use the visible roster. Keyboard cycling skips pets outside deployment and applies the saved portrait order before the game's selection checks. Pet portraits remain on the bar. The setter synchronizes the layout around page changes. |
+| `PartyVM.StartIndex` setter, `PartyVM.SelectShiftedCharacter` | Transpilers make scrolling and keyboard selection use the visible roster. Keyboard cycling skips pets outside deployment and applies the saved portrait order before the game's selection checks. Pet portraits remain on the bar. The setter synchronizes the layout and refreshes owner and pet references and number icons on the PC and controller HUD. |
 | `PartyConsoleView.BindViewImplementation`, `UpdatePartySizeAndLayout` | Identify the controller HUD for the shared reserve filter, keep the selected unit on screen and align page arrows with the outer portraits. |
 | `PartyVM.SetGroup`, `GetNeighbour` | Refresh the bound controller HUD after roster updates. During deployment, choose an eligible unit across the filtered roster and return its portrait for the native click. |
 | `PartyVM.UpdateConsoleGroup` | Transpiler supplies the saved order to the field selector without changing the game's party list or hub grouping. |
 | `PartySelectorConsoleView.MoveCharacter` | In exploration, move the focused portrait across the full selector and save the shared order instead of queuing the page-based native swap. |
-| `PartySelectorConsoleView.OnFocusChanged`, `DestroyViewImplementation` | Scroll the row to reveal focused portraits and reset the offset on close. |
+| `PartySelectorConsoleView.OnFocusChanged`, `DestroyViewImplementation` | Shift grid padding and apply a RectMask2D to keep whole portraits within the selector frame, including the initial focus. Restore padding and disable the mask on close. Leave existing third-party masks alone. |
 
 ## Formations
 

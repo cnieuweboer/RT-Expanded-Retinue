@@ -70,7 +70,7 @@ namespace ExpandedRetinue
             bool editing=false;
             try
             {
-                if(!FieldSelector() || Combat.InPortraitCombat) return true;
+                if(!FieldSelector() || Combat.InPortraitCombat || !Combat.CanEditOrder(false)) return true;
                 var player=Game.Instance.Player;
                 var settings=player?.Settings?.List;
                 var row=items(__instance);
@@ -124,61 +124,107 @@ namespace ExpandedRetinue
 
         sealed class ScrollState
         {
-            internal float offset;
+            internal RectOffset original;
+            internal RectMask2D mask;
+            internal int first,offset,generation;
             internal bool pending;
         }
         static readonly ConditionalWeakTable<PartySelectorConsoleView,ScrollState> scrollStates=
             new ConditionalWeakTable<PartySelectorConsoleView,ScrollState>();
 
-        internal static float Reveal(float left,float right,float min,float max)
+        // A whole pitch includes the name and focus surround. Leave another
+        // 76 canvas units per side for the frame corners and shoulder hints.
+        internal static int SelectorCapacity(float frameWidth,float pitch)
+            => Math.Max(1,(int)Math.Floor((frameWidth-152f)/pitch));
+
+        internal static int SelectorFirst(int columns,int capacity,int focus,int previous)
         {
-            if(right-left>max-min) return (min+max-left-right)*0.5f;
-            return left<min ? min-left : right>max ? max-right : 0f;
+            int first=Math.Min(previous,Math.Max(0,columns-capacity));
+            return Math.Max(0,Math.Max(focus-capacity+1,Math.Min(first,focus)));
         }
+
+        internal static int SelectorOffset(int columns,int count,int first,float pitch)
+            => (int)Math.Round(((columns-count)*.5f-first)*pitch);
 
         static void SelectorFocus(PartySelectorConsoleView __instance)
         {
             try
             {
                 var state=scrollStates.GetValue(__instance,_=>new ScrollState());
+                // Set padding before the first draw. Recheck after the opening
+                // layout pass in case Unity had not sized the frame yet.
+                RevealFocus(__instance,state,false);
                 if(state.pending) return;
                 state.pending=true;
-                // Wait for Unity's grid pass after a bind or a swap.
+                int ticket=state.generation;
                 DelayedInvoker.InvokeInFrames(()=>
                 {
+                    if(ticket!=state.generation) return;
                     state.pending=false;
                     try
                     {
-                        if(__instance==null || !__instance.IsBinded ||
-                           !scrollStates.TryGetValue(__instance,out var current) || current!=state) return;
-                        RevealFocus(__instance,state);
+                        if(__instance!=null && __instance.IsBinded) RevealFocus(__instance,state,true);
                     }
                     catch(Exception e) { Main.ReportOnce("Controller selector scroll",e); }
-                },1);
+                },2);
             }
             catch(Exception e) { Main.ReportOnce("Controller selector focus",e); }
         }
 
-        static void RevealFocus(PartySelectorConsoleView view,ScrollState state)
+        static void RevealFocus(PartySelectorConsoleView view,ScrollState state,bool settled)
         {
             var item=navigation(view)?.CurrentEntity as PartySelectorItemConsoleView;
-            if(item==null || !item.IsBinded || !(item.transform is RectTransform slot) ||
-               !(grid(view).transform is RectTransform content) || content.parent==null) return;
-            var canvas=content.GetComponentInParent<Canvas>()?.rootCanvas;
-            if(canvas==null || !(canvas.transform is RectTransform screen)) return;
-            var corners=new Vector3[4];
-            slot.GetWorldCorners(corners);
-            float left=screen.InverseTransformPoint(corners[0]).x;
-            float right=screen.InverseTransformPoint(corners[2]).x;
-            float margin=Math.Max(12f,(right-left)*0.15f);
-            float distance=Reveal(left,right,screen.rect.xMin+margin,screen.rect.xMax-margin);
-            float shift=content.parent.InverseTransformVector(screen.TransformVector(Vector3.right*distance)).x;
-            if(Math.Abs(shift)>0.1f)
+            var layout=grid(view);
+            if(item==null || !item.IsBinded || layout==null ||
+               !(layout.transform is RectTransform content) || !(content.parent is RectTransform panel)) return;
+            var row=items(view);
+            int index=row.IndexOf(item);
+            if(index<0 || layout.constraint!=GridLayoutGroup.Constraint.FixedRowCount) return;
+            int rows=Math.Max(1,layout.constraintCount);
+            int columns=(row.Count+rows-1)/rows;
+            float pitch=layout.cellSize.x+layout.spacing.x;
+            var frame=panel.Find("Background/AdditionallGraphic/FlexibleWidth") as RectTransform;
+            float width=panel.rect.width-40f;
+            if(frame!=null && frame.rect.width>0) width=Math.Min(width,frame.rect.width);
+            if(width<=0 || pitch<=0) return;
+            int visible=Math.Min(columns,SelectorCapacity(width,pitch));
+            int first=SelectorFirst(columns,visible,index%columns,state.first);
+            int offset=SelectorOffset(columns,visible,first,pitch);
+            if(visible<columns)
             {
-                content.anchoredPosition+=Vector2.right*shift;
-                state.offset+=shift;
+                if(state.mask==null)
+                {
+                    // Do not take over a viewport provided by another mod.
+                    if(content.GetComponent<RectMask2D>()!=null) return;
+                    state.mask=content.gameObject.AddComponent<RectMask2D>();
+                }
+                if(state.original==null) state.original=layout.padding;
+                var home=state.original;
+                // The parent VerticalLayoutGroup owns content.anchoredPosition.
+                // Keep the preferred width constant and slide the cells inside it.
+                if(state.offset!=offset)
+                    layout.padding=new RectOffset(home.left+offset,home.right-offset,home.top,home.bottom);
+                float inset=(home.horizontal-layout.spacing.x+(columns-visible)*pitch)*.5f;
+                state.mask.padding=new Vector4(inset,0,inset,0);
+                state.mask.enabled=true;
+                state.offset=offset;
+                state.first=first;
             }
-            if(Main.S.DebugLog) Main.Trace($"Pad selector focus={Label(item.UnitEntityData)} slot={left:F1}..{right:F1} screen={screen.rect.xMin:F1}..{screen.rect.xMax:F1} shift={shift:F1} offset={state.offset:F1}");
+            else ResetWindow(layout,state);
+            if(settled && Main.S.DebugLog)
+            {
+                var slot=(RectTransform)item.transform;
+                float x=panel.InverseTransformPoint(slot.TransformPoint(slot.rect.center)).x;
+                Main.Trace($"Pad selector focus={Label(item.UnitEntityData)} column={index%columns} first={first} visible={visible}/{columns} frame={width:F1} offset={offset} x={x:F1}");
+            }
+        }
+
+        static void ResetWindow(GridLayoutGroup layout,ScrollState state)
+        {
+            if(state.mask!=null) state.mask.enabled=false;
+            if(state.original!=null && layout!=null) layout.padding=state.original;
+            state.original=null;
+            state.offset=state.first=0;
         }
 
         static void SelectorClose(PartySelectorConsoleView __instance)
@@ -186,9 +232,9 @@ namespace ExpandedRetinue
             try
             {
                 if(!scrollStates.TryGetValue(__instance,out var state)) return;
-                scrollStates.Remove(__instance);
-                if(state.offset!=0 && grid(__instance).transform is RectTransform content)
-                    content.anchoredPosition-=Vector2.right*state.offset;
+                state.generation++;
+                state.pending=false;
+                ResetWindow(grid(__instance),state);
             }
             catch(Exception e) { Main.ReportOnce("Controller selector reset",e); }
         }

@@ -52,19 +52,25 @@ Keep the v1 record layout for compatibility. Book.Decode consumes the retired fi
 
 **Keyboard diagnostics** Search for `Cycle #`. A positive shift means next, a negative shift means previous. Recursive pet skips share the input ID. Compare the page slots and X positions with saved IDs, supplied order and the actual selectable list. The expected candidate precedes pet handling. Repeated attempts can show a pet redirecting to its owner. A later request can supersede a next-frame sample, so check the latest ID. The keyboardLog group is isolated and disabled by default.
 
+### Portrait links and combat order (0.4.9)
+
+PartyVM.StartIndex reassigns existing slots without clearing m_Master and m_Pet. PartyCharacterVM reads the master during its frequent IsLinked update. Run RefreshPetLinks after controller page assignment even if PadPage finds the slots correct, and after PC synchronization. Clear both references and reset label numbers on unused slots too. Use the native LinkPetsAndMasters only on occupied slots. Leave the selector's separate UpdateConsoleGroup linking intact.
+
+PetLinkTests uses native portrait instances and reference setters with substitutes for sprite assignment and live pet lookup. In game move an owner and pet across the 12th slot, change the page, reorder and repeat with the owner in reserve. In extended mode compare `Pad links` with the displayed portraits. Master and pet indices are one-based within the page. Zero means no related slot. The label is the game's assigned number. Check the actual icons in game.
+
 ### Controller HUD (0.4.7)
 
 In 1.7.2.2639 SurfaceHUDConsoleView.AddCombatInput enables PartyConsoleView.AddInput during deployment. SelectNeighbour calls GetNeighbour with index -1, then clicks the returned slot. Native lookup searches only the current page. A held unit can reach our Clicked guard and be rejected before the old click trace. The previous logs cannot establish the cause of every missed press.
 
 Use the shared StartIndex filter only for the bound gamepad HUD. Inventory and augmentations use six slots and retain native layout. On the bridge to Reliquary transition the layout trace stopped at 6 until L2 closed with 17. PartyVM.SetGroup sets StartIndex without raising UpdateViewLayout. Schedule a coalesced two-frame refresh on the still-bound HUD when that happens.
 
-PartyVM.UpdateConsoleGroup fills SelectorCharactersVM from the full party. PartySelectorConsoleView.MoveCharacter normally calls SwitchCharacter, which looks up neighbours in the 12 HUD slots. For field exploration use PadRoster for both views, rebind the two selector items, focus the moved unit and merge stable IDs into the existing order. Never write ActualGroup. Keep the hub's remote row grouping. After focus changes, measure the item against the root canvas after grid layout and undo any horizontal offset on close.
+PartyVM.UpdateConsoleGroup fills SelectorCharactersVM from the full party. PartySelectorConsoleView.MoveCharacter normally calls SwitchCharacter, which looks up neighbours in the 12 HUD slots. For field exploration use PadRoster for both views, rebind the two selector items, focus the moved unit and merge stable IDs into the existing order. Never write ActualGroup. Keep the hub's remote row grouping. The surfaceconsoleview.res Panel has a VerticalLayoutGroup that recentres Content, overwriting the first anchoredPosition change. Shift the grid's opposite padding values equally on initial focus and recheck two frames later. Clip to complete columns inside the FlexibleWidth frame. Confirm Lavinia is visible before a D-pad input, wrap to the last entry, reorder and reopen.
 
 In game check `Pad roster refresh` after the transition without opening L2. Compare `Pad page` with `Pad selector roster`. Use the D-pad to both ends, move across slot 12 in both directions, release, reopen, save and reload with mouse input. Look for `Pad selector request`, `move`, `focus` and any `stale` lines. Confirm the selected portrait remains visible and the inventory bar keeps its original layout.
 
 Test a roster above 12, then deploy with reserves and cycle both ways across a pet and wrap. Compare `Pad #` target indices with the filtered roster and next frame selection. These requests start at SelectNeighbour, so undelivered hardware events are invisible. Check `Pad page`, `Pad arrow` and the rendered edges before and after combat. Offline tests cover indices and hook signatures. Arrow geometry needs in-game confirmation.
 
-The first HUD arrow test measured a +448.1 UI unit shift from the prefab position. Aligning the RectTransform to the edge left visible artwork overlapping the last portrait. The inventory reference and HUD screenshot differ by six 112-pixel slots. Use the live six-slot span (+504 UI units at the tested scale) relative to the original anchor, mirrored on the left. Restore the original anchor outside the HUD.
+The first HUD arrow test measured a +448.1 UI unit shift from the prefab position. Aligning the RectTransform to the edge left visible artwork overlapping the last portrait. The inventory reference and HUD screenshot differ by six 112-pixel slots. Use the live six-slot span (+504 UI units at the tested scale) relative to the original anchor on the right only. Both ArrowLeft and ArrowRight are anchored to the left edge in surfaceconsoleview.res. Mirroring the correction moved ArrowLeft from -35.3 to -539.3 and off screen. Keep the native left anchor and restore the original right anchor outside the HUD.
 
 ### Reliability checks (0.4.7)
 
@@ -173,7 +179,7 @@ For a live check, restart after each change and inspect GameLogFull.txt for `por
 
 The 18 formation registrations have five independent Harmony owners. Auto (1) compacts native slots independently. Core (6) supplies capacity and identity mapping. Editor (4) requires Core. PC (3) and Gamepad (4) each require Editor. Only suppress native position setup and teardown for a view whose input hooks succeeded. Without input tracking the replacement cannot commit edits. Keep the two portrait diagnostic and gameplay owners separate.
 
-The turns group (4) maintains the area lifecycle, cabin observation and pending portrait refresh. Combat reserves (6) depend on it. Keep admission, required companions, occupancy and exit together to avoid partial exclusions. Test save reload, combat exit and a change of area.
+The turns group (5) owns combat entry and exit, area lifecycle, cabin observation and pending portrait refresh. Combat reserves (5) depend on it. Keep temporary order cleanup and refresh available if reserve registration fails. Detect combat independently and reject combat edits when the turn group is unavailable. IsolationTests injects both failures and checks that repeated exit clears temporary order and requests one refresh.
 
 `IsolationTests.cs` runs only in the offline verifier. It resolves the compiled registrations, redirects Harmony to stand-in methods and throws at the last registration of each owner. Check rollback, dependencies, native editor fallback and repeat initialization. Desktop CLR cannot emit all native UI targets due to default interface methods. Run the separate Cecil signature checks and confirm successful registration in Unity.
 

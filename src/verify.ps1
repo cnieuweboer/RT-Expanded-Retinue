@@ -14,7 +14,7 @@ Push-Location $managed
 try {
     dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -target:library "-out:$test\UnityModManager.dll" "$test\Stub.cs"
     if($LASTEXITCODE) {throw 'Test stub compilation failed'}
-    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll -r:System.Xml.dll -r:netstandard.dll -r:0Harmony.dll -r:Code.dll -r:Kingmaker.Blueprints.Base.dll -r:RogueTrader.GameCore.dll -r:Owlcat.Runtime.Core.dll -r:StateHasher.dll -r:ContextData.dll -r:Kingmaker.PubSubSystem.Core.Interfaces.dll -r:UnityEngine.CoreModule.dll "-out:$test\Verify.exe" "$PSScriptRoot\Verify.cs" "$PSScriptRoot\IsolationTests.cs"
+    dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll -r:System.Xml.dll -r:netstandard.dll -r:0Harmony.dll -r:Code.dll -r:Kingmaker.Blueprints.Base.dll -r:RogueTrader.GameCore.dll -r:Owlcat.Runtime.Core.dll -r:StateHasher.dll -r:ContextData.dll -r:Kingmaker.PubSubSystem.Core.Interfaces.dll -r:UnityEngine.CoreModule.dll "-out:$test\Verify.exe" "$PSScriptRoot\Verify.cs" "$PSScriptRoot\IsolationTests.cs" "$PSScriptRoot\PetLinkTests.cs"
     if($LASTEXITCODE) {throw 'Test compilation failed'}
     dotnet $csc -nologo -noconfig -nostdlib -r:mscorlib.dll -r:System.dll -r:System.Core.dll "-out:$test\MastiffTests.exe" "$PSScriptRoot\Mastiffs.cs" "$PSScriptRoot\MastiffTests.cs"
     if($LASTEXITCODE) {throw 'Mastiff test compilation failed'}

@@ -1,4 +1,4 @@
-# Expanded Retinue 0.4.8
+# Expanded Retinue 0.4.9
 
 A single-player Unity Mod Manager mod for Warhammer 40,000 Rogue Trader on PC. Keep a separate save from before expanding your party.
 
@@ -36,6 +36,8 @@ The mod does not change capture, rescue timing, quest objectives or spawning. Ke
 Select **Enable extended diagnostics** under Troubleshooting for keyboard and controller cycling, recruitment and Act 3 events. Restart the game before reproducing the issue. Logs remain local. The mod does not write diagnostic data into saves.
 
 ## Party portrait order
+
+Version 0.4.9 refreshes pet and owner links on portrait page changes. For controller issues, enable extended diagnostics and look for `Pad links` in GameLogFull.txt. Combat portrait edits stay temporary if reserve patches are unavailable. If the game cannot report combat exit reliably, the mod skips saving combat edits.
 
 Drag portraits into your preferred order on the standard PC bar, then save the game normally. The order includes off-screen portraits and follows that save across areas and reloads. Saves from earlier versions start with the game's order. Loading an older save restores its own preferences. The portrait setting is independent of remembered party selection, combat participation and formations.
 
